@@ -230,7 +230,7 @@ export default function TeacherParentExamPanel({ cardBg, border, muted }) {
                           type="button"
                           onClick={() => {
                             const ok = window.confirm(
-                              "هيتم إرسال رسالة لكل ولي أمر ما وصلتهوش نتيجة الامتحان ده. الإرسال متباعد، ومش هتتبعت تاني للي وصلته.",
+                              "هيتم إرسال رسالة لأولياء الأمور الناقصين، للحالات اللي مفعّلاها بس (ناجح / راسب / لم يدخل). الإرسال متباعد، ومش هتتبعت تاني للي وصلته.",
                             );
                             if (!ok) return;
                             void sendMissingTeacherParentExam(exam.id)

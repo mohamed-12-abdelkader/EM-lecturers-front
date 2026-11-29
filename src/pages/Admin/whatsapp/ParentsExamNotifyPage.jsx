@@ -149,12 +149,11 @@ export default function ParentsExamNotifyPage() {
       const next = await saveParentsExamSettings({
         interval_seconds: Number(draft.interval_seconds),
         jitter_seconds: Number(draft.jitter_seconds),
-        daily_cap: Number(draft.daily_cap),
         quiet_hours: draft.quiet_hours,
       });
       setSettings(next);
       setDraft(next.config);
-      toast({ title: "تم حفظ حدود الإرسال", status: "success" });
+      toast({ title: "تم حفظ سرعة الإرسال", status: "success" });
     } catch (err) {
       toast({
         title: "تعذّر الحفظ",
@@ -218,8 +217,8 @@ export default function ParentsExamNotifyPage() {
 
   return (
     <WaPageShell
-      title="حدود إرسال أولياء الأمور"
-      description="المدرس يربط رقمه من إشعارات الطلاب ويختار الامتحانات. هنا تضبط سرعة الإرسال لكل المدرسين."
+      title="إشعارات أولياء الأمور"
+      description="المدرس يربط رقمه من إشعارات الطلاب ويختار الامتحانات. الرسائل تتبعت واحدة واحدة بفاصل بين كل رسالة، من غير حد يومي."
       showAdminNav
       maxW="7xl"
       actions={
@@ -253,27 +252,6 @@ export default function ParentsExamNotifyPage() {
                   <NumberInputField />
                 </NumberInput>
               </FormControl>
-              <FormControl>
-                <FormLabel fontSize="sm">حد يومي لكل مدرس</FormLabel>
-                <NumberInput
-                  min={1}
-                  max={5000}
-                  value={draft.daily_cap || ""}
-                  isDisabled={!draft.daily_cap}
-                  onChange={(_t, n) => setDraft({ ...draft, daily_cap: Number.isFinite(n) ? n : draft.daily_cap })}
-                >
-                  <NumberInputField placeholder="غير محدود" />
-                </NumberInput>
-                <FormControl display="flex" alignItems="center" mt={2}>
-                  <FormLabel mb={0} fontSize="sm">بدون حد</FormLabel>
-                  <Switch
-                    isChecked={!draft.daily_cap}
-                    onChange={(e) =>
-                      setDraft({ ...draft, daily_cap: e.target.checked ? 0 : 800 })
-                    }
-                  />
-                </FormControl>
-              </FormControl>
             </HStack>
             <FormControl display="flex" alignItems="center">
               <FormLabel mb={0}>
@@ -295,8 +273,8 @@ export default function ParentsExamNotifyPage() {
           </VStack>
         </WaCard>
         <Text color={muted} mb={2}>
-          اتبعتت النهاردة على كل المدرسين: {settings?.sentToday ?? 0}. الحد اليومي لكل مدرس: {draft.daily_cap ? draft.daily_cap : "غير محدود"}.
-          أقرب رسالة في الطابور: {monitor?.nextAt ? formatWhen(monitor.nextAt) : "مفيش"}.
+          اتبعتت النهاردة على كل المدرسين: {settings?.sentToday ?? 0}. أقرب رسالة في الطابور:{" "}
+          {monitor?.nextAt ? formatWhen(monitor.nextAt) : "مفيش"}.
         </Text>
         <HStack mb={3} wrap="wrap">
           {(monitor?.summary || []).map((item) => (
