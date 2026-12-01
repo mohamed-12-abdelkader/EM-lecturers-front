@@ -561,6 +561,163 @@ async function urlToImageFile(imageUrl) {
   });
 }
 
+const choiceImageUrl = (img) =>
+  (typeof img === "string" ? img : img?.image_url || img?.url) || null;
+
+/** سؤال اختيارات فيه صورة لاختيار واحد على الأقل */
+export const draftHasOptionImages = (draft) =>
+  isDraftMcq(draft) &&
+  (Array.isArray(draft.choiceImages) ? draft.choiceImages : []).some((img) =>
+    Boolean(choiceImageUrl(img)),
+  );
+
+async function loadImageBitmap(url) {
+  const file = await urlToImageFile(url);
+  return createImageBitmap(file);
+}
+
+/**
+ * صورة واحدة للسؤال: أشكال السؤال ثم صورة كل اختيار بجانب وسمه (من اليمين لليسار).
+ * الامتحانات تحفظ صورة واحدة للسؤال ونص الاختيارات فقط، فتظهر الاختيارات المصوّرة كما طُبعت.
+ */
+async function composeQuestionWithOptionImages(draft) {
+  const choices = Array.isArray(draft.choices) ? draft.choices : [];
+  const choiceImages = Array.isArray(draft.choiceImages) ? draft.choiceImages : [];
+  const labels = Array.isArray(draft.optionLabels) ? draft.optionLabels : CHOICE_LETTERS_AR;
+  const optionUrls = choices.map((_, i) => choiceImageUrl(choiceImages[i]));
+  const stemUrls = [
+    ...(Array.isArray(draft.questionImages) ? draft.questionImages : []).map((img) => img?.image_url),
+    draft.image_url,
+  ].filter((url, i, all) => url && all.indexOf(url) === i && !optionUrls.includes(url));
+
+  const stems = await Promise.all(stemUrls.map(loadImageBitmap));
+  const options = await Promise.all(optionUrls.map((url) => (url ? loadImageBitmap(url) : null)));
+
+  const W = 1000;
+  const pad = 20;
+  const cols = choices.length >= 2 ? 2 : 1;
+  const cellW = (W - pad * (cols + 1)) / cols;
+  const badge = 44;
+  const imgMaxW = cellW - badge - 16;
+  const imgMaxH = 320;
+
+  const fit = (bmp, maxW, maxH) => {
+    const s = Math.min(maxW / bmp.width, maxH / bmp.height, 3);
+    return { w: Math.round(bmp.width * s), h: Math.round(bmp.height * s) };
+  };
+  const stemSizes = stems.map((b) => fit(b, W - pad * 2, 600));
+  const cellSizes = options.map((b) => (b ? fit(b, imgMaxW, imgMaxH) : { w: 0, h: 0 }));
+  const textH = 34;
+  const rows = [];
+  for (let i = 0; i < choices.length; i += cols) rows.push(choices.map((_, k) => k).slice(i, i + cols));
+  const rowHeights = rows.map((row) =>
+    Math.max(
+      badge,
+      ...row.map((k) => cellSizes[k].h + (String(choices[k] ?? "").trim() ? textH : 0)),
+    ),
+  );
+
+  const H =
+    pad +
+    stemSizes.reduce((sum, s) => sum + s.h + pad, 0) +
+    rowHeights.reduce((sum, h) => sum + h + pad, 0);
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  let y = pad;
+  stems.forEach((bmp, i) => {
+    const { w, h } = stemSizes[i];
+    ctx.drawImage(bmp, (W - w) / 2, y, w, h);
+    y += h + pad;
+  });
+
+  ctx.textBaseline = "middle";
+  rows.forEach((row, r) => {
+    row.forEach((k, c) => {
+      // العمود الأول على اليمين
+      const right = W - pad - c * (cellW + pad);
+      const cx = right - badge / 2;
+      const cy = y + badge / 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, badge / 2 - 2, 0, Math.PI * 2);
+      ctx.fillStyle = "#1f6f3a";
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 24px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(String(labels[k] || CHOICE_LETTERS_AR[k] || k + 1), cx, cy + 1);
+
+      const imgRight = right - badge - 12;
+      let top = y;
+      const text = String(choices[k] ?? "").trim();
+      if (text) {
+        ctx.fillStyle = "#1d1d1f";
+        ctx.font = "26px sans-serif";
+        ctx.textAlign = "right";
+        ctx.direction = "rtl";
+        ctx.fillText(text, imgRight, y + textH / 2);
+        top += textH;
+      }
+      const bmp = options[k];
+      if (bmp) {
+        const { w, h } = cellSizes[k];
+        ctx.drawImage(bmp, imgRight - w, top, w, h);
+        ctx.strokeStyle = "#d0d0d0";
+        ctx.strokeRect(imgRight - w - 0.5, top - 0.5, w + 1, h + 1);
+      }
+    });
+    y += rowHeights[r] + pad;
+  });
+
+  const blob = await new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("تعذر إنشاء صورة السؤال"))), "image/jpeg", 0.9),
+  );
+  return new File([blob], "question-with-options.jpg", { type: "image/jpeg" });
+}
+
+async function uploadCdnImage(file, token) {
+  const formData = new FormData();
+  formData.append("image", file);
+  formData.append("category", "general");
+  const res = await baseUrl.post("/api/cdn/images", formData, { headers: authHeaders(token) });
+  const url = res.data?.data?.url || res.data?.data?.path;
+  if (!url) throw new Error("تعذر رفع صورة السؤال");
+  return String(url);
+}
+
+/**
+ * الامتحانات وبنك الأسئلة القديم لا تحفظ صوراً للاختيارات: نضع صور الاختيارات مع أشكال
+ * السؤال في صورة واحدة للسؤال، ويصبح كل اختيار نصه المطبوع أو وسمه (أ، ب، ج، د).
+ */
+async function flattenOptionImagesForImport(drafts, token) {
+  const warnings = [];
+  const out = await Promise.all(
+    drafts.map(async (draft) => {
+      if (!draftHasOptionImages(draft)) return draft;
+      const labels = Array.isArray(draft.optionLabels) ? draft.optionLabels : CHOICE_LETTERS_AR;
+      const choices = (draft.choices || []).map(
+        (text, i) => String(text ?? "").trim() || labels[i] || CHOICE_LETTERS_AR[i],
+      );
+      const base = { ...draft, choices, choiceImages: choices.map(() => null) };
+      try {
+        const file = await composeQuestionWithOptionImages(draft);
+        const url = await uploadCdnImage(file, token);
+        return { ...base, image_url: url, questionImages: [{ image_id: `draft-${draft.id}-composed`, image_url: url, image_type: "question_figure" }] };
+      } catch {
+        warnings.push(
+          `تعذر دمج صور الاختيارات في صورة السؤال: ${(draft.question_text || "").slice(0, 40)}…`,
+        );
+        return base;
+      }
+    }),
+  );
+  return { drafts: out, warnings };
+}
+
 async function attachQuestionImageFromUrl(examQuestionId, imageUrl, token) {
   if (!imageUrl || !examQuestionId) return false;
   try {
@@ -860,8 +1017,10 @@ export function mapExtractionResponseMeta(data) {
  * @param {object[]} draftQuestions
  * @param {string} token
  */
-export async function importDraftsToLectureExam(examId, draftPassages, draftQuestions, token) {
+export async function importDraftsToLectureExam(examId, draftPassages, inputQuestions, token) {
   const headers = { ...authHeaders(token), "Content-Type": "application/json" };
+  const flattened = await flattenOptionImagesForImport(inputQuestions, token);
+  const draftQuestions = flattened.drafts;
   const passageIds = new Set(draftPassages.map((p) => p.passage_id));
 
   const mcqDrafts = draftQuestions.filter((q) => isDraftMcq(q));
@@ -888,7 +1047,7 @@ export async function importDraftsToLectureExam(examId, draftPassages, draftQues
   let totalAdded = 0;
   let imagesAttached = 0;
   const errors = [];
-  const warnings = [];
+  const warnings = [...flattened.warnings];
 
   if (passageImageDrafts.length > 0) {
     warnings.push(
@@ -1118,8 +1277,10 @@ async function importImageDraftToCourseExam(examId, draft, token) {
  * استيراد أسئلة مستخرجة بالـ AI إلى امتحان الكورس / العام
  * الأسئلة التي معها صور تُنشأ مع questionImage حتى تظهر في GET الأسئلة
  */
-export async function importDraftsToCourseExam(examId, draftPassages, draftQuestions, token) {
+export async function importDraftsToCourseExam(examId, draftPassages, inputQuestions, token) {
   const headers = { ...authHeaders(token), "Content-Type": "application/json" };
+  const flattened = await flattenOptionImagesForImport(inputQuestions, token);
+  const draftQuestions = flattened.drafts;
   const mcqDrafts = draftQuestions.filter((q) => isDraftMcq(q));
   const imageDrafts = draftQuestions.filter((q) => isDraftImageQuestion(q) && !isDraftMcq(q));
   const passageById = new Map(
@@ -1147,7 +1308,7 @@ export async function importDraftsToCourseExam(examId, draftPassages, draftQuest
   let totalAdded = 0;
   let imagesAttached = 0;
   const errors = [];
-  const warnings = [];
+  const warnings = [...flattened.warnings];
 
   // أسئلة مرتبطة بقطعة: إنشاء فردي مع حفظ لقطة نص القطعة
   for (const draft of mcqWithPassage) {
@@ -1333,10 +1494,12 @@ export const validateTeacherLibraryDraftQuestion = (draft, index) => {
 export async function importDraftsToTeacherLibrary(
   lessonId,
   draftPassages,
-  draftQuestions,
+  inputQuestions,
   token,
 ) {
   const headers = { ...authHeaders(token), "Content-Type": "application/json" };
+  const flattened = await flattenOptionImagesForImport(inputQuestions, token);
+  const draftQuestions = flattened.drafts;
   const passageIds = new Set(draftPassages.map((p) => p.passage_id));
 
   const passageGroups = draftPassages
@@ -1352,6 +1515,7 @@ export async function importDraftsToTeacherLibrary(
 
   let totalAdded = 0;
   const errors = [];
+  const warnings = flattened.warnings;
 
   for (const group of passageGroups) {
     if (!group.passage.content?.trim()) {
@@ -1392,7 +1556,7 @@ export async function importDraftsToTeacherLibrary(
     }
   }
 
-  return { totalAdded, errors };
+  return { totalAdded, errors, warnings };
 }
 
 const QUESTION_BANK_OPTION_LABELS = CHOICE_LETTERS_AR;
