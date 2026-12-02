@@ -22,9 +22,16 @@ import {
   getChoiceLetter,
   MCQ_CHOICE_MAX,
   MCQ_CHOICE_MIN,
+  REVIEW_REASON_LABELS,
 } from "../../api/ocrQuestionExtractionApi";
 import ExtractionMathPreview from "./ExtractionMathPreview";
 import FormattedQuestionText from "./FormattedQuestionText";
+
+const QUESTION_KIND_LABELS = {
+  text: "نص فقط",
+  image: "صورة كاملة",
+  mixed: "نص + صورة",
+};
 
 const BLOCK_ROLE_META = {
   intro: { label: "تمهيد", color: "green" },
@@ -206,6 +213,21 @@ export default function ExtractionDraftQuestionCard({
               سؤال بصورة
             </Badge>
           )}
+          {draft.question_kind && (
+            <Badge
+              variant="outline"
+              colorScheme={draft.question_kind === "text" ? "gray" : draft.question_kind === "image" ? "cyan" : "purple"}
+              fontSize="xs"
+              borderRadius="full"
+            >
+              {QUESTION_KIND_LABELS[draft.question_kind] || draft.question_kind}
+            </Badge>
+          )}
+          {draft.needs_review && (
+            <Badge colorScheme="red" fontSize="xs" borderRadius="full">
+              يحتاج مراجعة
+            </Badge>
+          )}
         </HStack>
         <IconButton
           icon={<FaTrash />}
@@ -216,6 +238,17 @@ export default function ExtractionDraftQuestionCard({
           onClick={() => onRemove(draft.id)}
         />
       </Flex>
+
+      {draft.needs_review && Array.isArray(draft.review_reasons) && draft.review_reasons.length > 0 && (
+        <Box mb={3} p={3} borderRadius="lg" borderWidth="1px" borderColor="red.300" bg="red.50">
+          <Text fontSize="xs" fontWeight="bold" color="red.700" mb={1}>
+            أسباب المراجعة (لم يتم تعديل المحتوى تلقائياً):
+          </Text>
+          <Text fontSize="xs" color="red.800">
+            {draft.review_reasons.map((r) => REVIEW_REASON_LABELS[r] || r).join(" · ")}
+          </Text>
+        </Box>
+      )}
 
       <FormControl mb={3}>
         <FormLabel fontSize="sm" fontWeight="semibold">

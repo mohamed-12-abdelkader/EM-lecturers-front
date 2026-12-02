@@ -458,7 +458,37 @@ export const mapOcrQuestionToDraft = (q) => {
     questionImages,
     questionTable,
     source_number: q.source_number ?? q.number ?? null,
+    // نوع محتوى السؤال والمراجعة اليدوية (من طبقة التحقق في الباكند)
+    question_kind: ["text", "image", "mixed"].includes(q.question_kind)
+      ? q.question_kind
+      : null,
+    needs_review: !!q.needs_review,
+    review_reasons: Array.isArray(q.review_reasons)
+      ? q.review_reasons.map((r) => String(r))
+      : [],
+    bounding_box: q.bounding_box ?? null,
   };
+};
+
+/** رسائل عربية لأسباب المراجعة القادمة من الباكند */
+export const REVIEW_REASON_LABELS = {
+  empty_question: "السؤال فارغ",
+  number_duplicate: "رقم السؤال مكرر",
+  number_out_of_order: "رقم السؤال خارج الترتيب",
+  number_gap_before: "يوجد رقم سؤال مفقود قبله",
+  options_count_invalid: "عدد الاختيارات غير صحيح",
+  option_label_missing: "حرف اختيار مفقود",
+  option_labels_unrecognized: "حروف الاختيارات غير مفهومة",
+  options_out_of_order: "ترتيب الاختيارات غير مطابق",
+  option_empty: "اختيار بدون نص أو صورة",
+  option_image_not_uploaded: "صورة اختيار لم تُرفع",
+  question_image_not_uploaded: "صورة السؤال لم تُرفع",
+  answer_index_out_of_range: "الإجابة خارج نطاق الاختيارات",
+  low_confidence: "وضوح الاستخراج منخفض",
+  duplicate_question_text: "نص سؤال مكرر",
+  image_shared_with_other_question: "صورة مشتركة مع سؤال آخر",
+  bbox_out_of_page: "حدود السؤال خارج الصفحة",
+  bbox_overlap: "حدود السؤال تتداخل مع سؤال آخر",
 };
 
 export const mapOcrPassageToDraft = (passage) => ({
