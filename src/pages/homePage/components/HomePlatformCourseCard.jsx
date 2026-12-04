@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import {
   FaCheckCircle,
   FaChevronLeft,
@@ -33,6 +34,7 @@ export default function HomePlatformCourseCard({
   isFree,
   isEnrolled,
   isActivating = false,
+  enterHref,
   onEnter,
   onSubscribe,
   onActivateFree,
@@ -50,13 +52,16 @@ export default function HomePlatformCourseCard({
 
   const accent = isEnrolled || isFree ? BLUE : ORANGE;
 
+  const coursePageHref =
+    enterHref || (course?.id != null ? `/CourseDetailsPage/${course.id}` : null);
+  const enterAsLink = Boolean(coursePageHref) && (isEnrolled || isFree);
+
   const handlePrimary = () => {
     if (isEnrolled) {
       onEnter?.();
       return;
     }
     if (isFree) {
-      // كورس مجاني → دخول مباشر (تفعيل صامت إن لزم)
       if (onActivateFree) onActivateFree();
       else onEnter?.();
       return;
@@ -166,18 +171,31 @@ export default function HomePlatformCourseCard({
             </button>
           ) : null}
 
-          <button
-            type="button"
-            onClick={handlePrimary}
-            disabled={isActivating}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold text-white shadow-sm transition hover:brightness-95 disabled:cursor-wait disabled:opacity-70 ${
-              showPreview ? "flex-[1.15]" : "w-full"
-            }`}
-            style={{ background: accent }}
-          >
-            {isActivating ? loadingLabel : buttonLabel}
-            {!isActivating ? <FaChevronLeft className="text-[9px]" /> : null}
-          </button>
+          {enterAsLink ? (
+            <Link
+              to={coursePageHref}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold text-white no-underline shadow-sm transition hover:text-white hover:no-underline hover:brightness-95 ${
+                showPreview ? "flex-[1.15]" : "w-full"
+              }`}
+              style={{ background: accent }}
+            >
+              {buttonLabel}
+              <FaChevronLeft className="text-[9px]" />
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={handlePrimary}
+              disabled={isActivating}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold text-white shadow-sm transition hover:brightness-95 disabled:cursor-wait disabled:opacity-70 ${
+                showPreview ? "flex-[1.15]" : "w-full"
+              }`}
+              style={{ background: accent }}
+            >
+              {isActivating ? loadingLabel : buttonLabel}
+              {!isActivating ? <FaChevronLeft className="text-[9px]" /> : null}
+            </button>
+          )}
         </div>
       </div>
     </article>

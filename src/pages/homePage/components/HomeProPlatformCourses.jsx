@@ -69,6 +69,13 @@ export default function HomeProPlatformCourses({
             {courses.map((course) => {
               const free = isCourseFree?.(course) ?? false;
               const enrolled = !!course.is_enrolled;
+              const courseType = course.type || "course";
+              const enterHref =
+                courseType === "package"
+                  ? `/package/${course.id}`
+                  : courseType === "general_course"
+                    ? `/general-course/${course.id}`
+                    : `/CourseDetailsPage/${course.id}`;
               return (
                 <HomePlatformCourseCard
                   key={course.id}
@@ -77,6 +84,7 @@ export default function HomeProPlatformCourses({
                   isFree={free}
                   isEnrolled={enrolled}
                   isActivating={activatingCourseId === course.id}
+                  enterHref={free || enrolled ? enterHref : undefined}
                   onEnter={() => onEnter?.(course)}
                   onSubscribe={() => onSubscribe?.(course)}
                   onActivateFree={() => onActivateFree?.(course)}

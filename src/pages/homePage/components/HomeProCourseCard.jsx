@@ -1,4 +1,3 @@
-import { useNavigate } from "react-router-dom";
 import HomePlatformCourseCard from "./HomePlatformCourseCard";
 
 function getCourseLink(course) {
@@ -14,15 +13,13 @@ function isCourseFree(course) {
 }
 
 export default function HomeProCourseCard({ course, teacherName }) {
-  const navigate = useNavigate();
-
   return (
     <HomePlatformCourseCard
       course={course}
       teacherName={teacherName}
       isFree={isCourseFree(course)}
       isEnrolled
-      onEnter={() => navigate(getCourseLink(course))}
+      enterHref={getCourseLink(course)}
     />
   );
 }
