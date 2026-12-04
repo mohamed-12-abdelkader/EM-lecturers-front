@@ -709,7 +709,53 @@ async function composeQuestionWithOptionImages(draft) {
   return new File([blob], "question-with-options.jpg", { type: "image/jpeg" });
 }
 
-async function uploadCdnImage(file, token) {
+export const MAX_EXTRACTION_NOTES_LENGTH = 2000;
+
+/** مفتاح العائلة لأسئلة متعددة النقاط: "76-2" → "76"؛ سؤال بدون شرطة → null */
+export function extractionFamilyKey(draft) {
+  const raw = String(draft?.source_number ?? "").trim();
+  const match = raw.match(/^(.+?)-\d+$/);
+  return match ? match[1] : null;
+}
+
+function draftHasQuestionImage(draft) {
+  return Boolean(draft?.image_url || draft?.questionImages?.some((img) => img?.image_url));
+}
+
+/** عدد النقاط الشقيقة (نفس العائلة) التي ليس لها صورة بعد */
+export function countFamilyImageTargets(drafts, source) {
+  const key = extractionFamilyKey(source);
+  if (!key) return 0;
+  return drafts.filter(
+    (d) => d.id !== source.id && extractionFamilyKey(d) === key && !draftHasQuestionImage(d),
+  ).length;
+}
+
+/**
+ * ينسخ صور سؤال إلى باقي نقاط نفس السؤال متعدد النقاط (التي بلا صورة).
+ * @returns {{ drafts: object[], copied: number }}
+ */
+export function copyImagesToFamily(drafts, sourceId) {
+  const source = drafts.find((d) => d.id === sourceId);
+  if (!source || !draftHasQuestionImage(source)) return { drafts, copied: 0 };
+  const key = extractionFamilyKey(source);
+  if (!key) return { drafts, copied: 0 };
+  let copied = 0;
+  const next = drafts.map((d) => {
+    if (d.id === source.id || extractionFamilyKey(d) !== key || draftHasQuestionImage(d)) return d;
+    copied += 1;
+    return {
+      ...d,
+      image_url: source.image_url || source.questionImages?.[0]?.image_url || null,
+      imageDescription: source.imageDescription || "",
+      questionImages: (source.questionImages || []).map((img) => ({ ...img })),
+    };
+  });
+  return { drafts: next, copied };
+}
+
+/** يرفع صورة (من الجهاز) إلى CDN ويرجع الرابط */
+export async function uploadCdnImage(file, token) {
   const formData = new FormData();
   formData.append("image", file);
   formData.append("category", "general");
@@ -825,6 +871,7 @@ export async function extractQuestions(
     endPage,
     subject,
     contentMode = "auto",
+    notes,
   } = {},
   token,
 ) {
@@ -862,6 +909,10 @@ export async function extractQuestions(
 
   if (typeof subject === "string" && subject.trim()) {
     formData.append("subject", subject.trim());
+  }
+
+  if (typeof notes === "string" && notes.trim()) {
+    formData.append("extraction_notes", notes.trim().slice(0, MAX_EXTRACTION_NOTES_LENGTH));
   }
 
   const normalizedContentMode = String(contentMode || "auto")

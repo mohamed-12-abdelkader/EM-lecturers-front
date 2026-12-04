@@ -50,6 +50,9 @@ import {
   filesFromClipboardEvent,
   isPdfFile,
   MAX_OCR_IMAGE_FILES,
+  MAX_EXTRACTION_NOTES_LENGTH,
+  countFamilyImageTargets,
+  copyImagesToFamily,
 } from "../../../api/ocrQuestionExtractionApi";
 import ExtractionDraftQuestionCard from "../../../components/question/ExtractionDraftQuestionCard";
 import ExtractionMathPreview from "../../../components/question/ExtractionMathPreview";
@@ -79,6 +82,10 @@ export default function AiQuestionExtractionModal({
   const [extractionSubject, setExtractionSubject] = useState("");
   /** auto | general | reading_passage */
   const [contentMode, setContentMode] = useState("auto");
+  // ملاحظات للأداة: تُحفظ في المتصفح لتبقى بعد حذف الأسئلة وإعادة الاستخراج
+  const [extractionHints, setExtractionHints] = useState(
+    () => localStorage.getItem("em_extraction_hints") || "",
+  );
   const [pdfStartPage, setPdfStartPage] = useState("");
   const [pdfEndPage, setPdfEndPage] = useState("");
   const [ocrNotes, setOcrNotes] = useState("");
@@ -158,6 +165,28 @@ export default function AiQuestionExtractionModal({
     setDraftQuestions((prev) =>
       prev.map((q) => (q.id === id ? { ...q, ...patch } : q))
     );
+  };
+
+  const handleHintsChange = (value) => {
+    const next = value.slice(0, MAX_EXTRACTION_NOTES_LENGTH);
+    setExtractionHints(next);
+    try {
+      localStorage.setItem("em_extraction_hints", next);
+    } catch {
+      /* storage unavailable */
+    }
+  };
+
+  const handleCopyImagesToFamily = (id) => {
+    const { drafts, copied } = copyImagesToFamily(draftQuestions, id);
+    if (!copied) return;
+    setDraftQuestions(drafts);
+    toast({
+      title: `تم نسخ الصورة إلى ${copied} نقطة`,
+      status: "success",
+      duration: 2500,
+      isClosable: true,
+    });
   };
 
   const removeDraftQuestion = (id) => {
@@ -271,6 +300,7 @@ export default function AiQuestionExtractionModal({
           endPage: pdfEndPage || undefined,
           subject: extractionSubject.trim() || undefined,
           contentMode,
+          notes: extractionHints.trim() || undefined,
         },
         token,
       );
@@ -510,6 +540,8 @@ export default function AiQuestionExtractionModal({
       availablePassages={draftPassages}
       onUpdate={updateDraftQuestion}
       onRemove={removeDraftQuestion}
+      familyTargetCount={countFamilyImageTargets(draftQuestions, draft)}
+      onCopyImagesToFamily={handleCopyImagesToFamily}
     />
   );
 
@@ -580,6 +612,23 @@ export default function AiQuestionExtractionModal({
                 </RadioGroup>
                 <Text fontSize="xs" color={subTextColor} mt={1}>
                   وضع القطعة يستخرج النص كاملاً ويربط كل سؤال بنص قطعته. الوضع العادي يبقي الاستخراج كما كان.
+                </Text>
+              </FormControl>
+              <FormControl mb={4}>
+                <FormLabel htmlFor="extraction-hints-exam" mb={1}>
+                  ملاحظات للأداة (اختياري)
+                </FormLabel>
+                <Textarea
+                  id="extraction-hints-exam"
+                  rows={3}
+                  dir="auto"
+                  placeholder="مثال: الصورة في سؤال 76 تخص كل النقاط الأربع — الاختيارات دايمًا أ ب ج د — اقصص الشكل كاملًا مع الجدول"
+                  value={extractionHints}
+                  onChange={(e) => handleHintsChange(e.target.value)}
+                  isDisabled={isExtractingOcr || isImporting}
+                />
+                <Text fontSize="xs" color={subTextColor} mt={1}>
+                  لو ظهرت مشكلة في استخراج سابق احذف الأسئلة واكتب هنا وصف المشكلة ثم أعد الاستخراج. تُحفظ الملاحظة في متصفحك.
                 </Text>
               </FormControl>
               <FormControl display="flex" alignItems="center" mb={4}>

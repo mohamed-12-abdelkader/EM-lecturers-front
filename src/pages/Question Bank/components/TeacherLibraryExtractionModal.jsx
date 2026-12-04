@@ -49,6 +49,9 @@ import {
   filesFromClipboardEvent,
   isPdfFile,
   MAX_OCR_IMAGE_FILES,
+  MAX_EXTRACTION_NOTES_LENGTH,
+  countFamilyImageTargets,
+  copyImagesToFamily,
 } from "../../../api/ocrQuestionExtractionApi";
 import ExtractionDraftQuestionCard from "../../../components/question/ExtractionDraftQuestionCard";
 import ExtractionMathPreview from "../../../components/question/ExtractionMathPreview";
@@ -70,6 +73,10 @@ export default function TeacherLibraryExtractionModal({
   const [includeQuestionImages, setIncludeQuestionImages] = useState(true);
   const [extractionSubject, setExtractionSubject] = useState("");
   const [contentMode, setContentMode] = useState("auto");
+  // ملاحظات للأداة: تُحفظ في المتصفح لتبقى بعد حذف الأسئلة وإعادة الاستخراج
+  const [extractionHints, setExtractionHints] = useState(
+    () => localStorage.getItem("em_extraction_hints") || "",
+  );
   const [pdfStartPage, setPdfStartPage] = useState("");
   const [pdfEndPage, setPdfEndPage] = useState("");
   const [ocrNotes, setOcrNotes] = useState("");
@@ -149,6 +156,28 @@ export default function TeacherLibraryExtractionModal({
     setDraftQuestions((prev) =>
       prev.map((q) => (q.id === id ? { ...q, ...patch } : q))
     );
+  };
+
+  const handleHintsChange = (value) => {
+    const next = value.slice(0, MAX_EXTRACTION_NOTES_LENGTH);
+    setExtractionHints(next);
+    try {
+      localStorage.setItem("em_extraction_hints", next);
+    } catch {
+      /* storage unavailable */
+    }
+  };
+
+  const handleCopyImagesToFamily = (id) => {
+    const { drafts, copied } = copyImagesToFamily(draftQuestions, id);
+    if (!copied) return;
+    setDraftQuestions(drafts);
+    toast({
+      title: `تم نسخ الصورة إلى ${copied} نقطة`,
+      status: "success",
+      duration: 2500,
+      isClosable: true,
+    });
   };
 
   const removeDraftQuestion = (id) => {
@@ -260,6 +289,7 @@ export default function TeacherLibraryExtractionModal({
           endPage: pdfEndPage || undefined,
           subject: extractionSubject.trim() || undefined,
           contentMode,
+          notes: extractionHints.trim() || undefined,
         },
         token,
       );
@@ -482,6 +512,8 @@ export default function TeacherLibraryExtractionModal({
       availablePassages={draftPassages}
       onUpdate={updateDraftQuestion}
       onRemove={removeDraftQuestion}
+      familyTargetCount={countFamilyImageTargets(draftQuestions, draft)}
+      onCopyImagesToFamily={handleCopyImagesToFamily}
     />
   );
 
@@ -553,6 +585,26 @@ export default function TeacherLibraryExtractionModal({
                     </Radio>
                   </Stack>
                 </RadioGroup>
+              </FormControl>
+              <FormControl mb={3}>
+                <FormLabel htmlFor="extraction-hints-library" mb={1} fontSize="sm">
+                  ملاحظات للأداة (اختياري)
+                </FormLabel>
+                <Textarea
+                  id="extraction-hints-library"
+                  size="sm"
+                  rows={3}
+                  dir="auto"
+                  placeholder="مثال: الصورة في سؤال 76 تخص كل النقاط الأربع — الاختيارات دايمًا أ ب ج د — اقصص الشكل كاملًا مع الجدول"
+                  value={extractionHints}
+                  onChange={(e) => handleHintsChange(e.target.value)}
+                  isDisabled={isExtractingOcr || isImporting}
+                  bg="white"
+                  _dark={{ bg: "gray.800" }}
+                />
+                <Text fontSize="xs" color={subTextColor} mt={1}>
+                  لو ظهرت مشكلة في استخراج سابق (صورة ناقصة، اختيارات غلط…) احذف الأسئلة واكتب هنا وصف المشكلة ثم أعد الاستخراج. تُحفظ الملاحظة في متصفحك.
+                </Text>
               </FormControl>
               <FormControl display="flex" alignItems="center" mb={3}>
                 <FormLabel htmlFor="infer-answer-library" mb={0} flex="1" fontSize="sm">

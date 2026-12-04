@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef, useState } from "react";
 import {
   Box,
   VStack,
@@ -15,14 +15,16 @@ import {
   IconButton,
   Flex,
   useColorModeValue,
+  useToast,
 } from "@chakra-ui/react";
-import { FaPlus, FaTrash } from "react-icons/fa";
+import { FaCopy, FaPlus, FaTrash, FaUpload } from "react-icons/fa";
 import {
   choiceHasContent,
   getChoiceLetter,
   MCQ_CHOICE_MAX,
   MCQ_CHOICE_MIN,
   REVIEW_REASON_LABELS,
+  uploadCdnImage,
 } from "../../api/ocrQuestionExtractionApi";
 import ExtractionMathPreview from "./ExtractionMathPreview";
 import FormattedQuestionText from "./FormattedQuestionText";
@@ -49,7 +51,13 @@ export default function ExtractionDraftQuestionCard({
   availablePassages = [],
   onUpdate,
   onRemove,
+  /** عدد النقاط الشقيقة (نفس السؤال متعدد النقاط) التي بلا صورة */
+  familyTargetCount = 0,
+  onCopyImagesToFamily,
 }) {
+  const toast = useToast();
+  const imageInputRef = useRef(null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   const cardBg = useColorModeValue("white", "gray.800");
   const borderColor = useColorModeValue("gray.200", "gray.700");
   const questionPanelBg = useColorModeValue("gray.50", "gray.900");
@@ -82,6 +90,43 @@ export default function ExtractionDraftQuestionCard({
   };
 
   const patch = (data) => onUpdate(draft.id, data);
+
+  const hasQuestionImage = Boolean(
+    draft.image_url || draft.questionImages?.some((img) => img?.image_url),
+  );
+
+  const handleReplaceImage = async (event) => {
+    const file = event.target.files?.[0];
+    if (event.target) event.target.value = "";
+    if (!file) return;
+    if (!file.type?.startsWith("image/")) {
+      toast({ title: "اختر ملف صورة", status: "error", duration: 3000, isClosable: true });
+      return;
+    }
+    setIsUploadingImage(true);
+    try {
+      const token = localStorage.getItem("token");
+      const url = await uploadCdnImage(file, token);
+      patch({
+        image_url: url,
+        imageDescription: "",
+        questionImages: [
+          { image_id: `manual-${draft.id}`, image_url: url, image_type: "question_figure" },
+        ],
+      });
+      toast({ title: "تم استبدال الصورة", status: "success", duration: 2500, isClosable: true });
+    } catch (error) {
+      toast({
+        title: "تعذر رفع الصورة",
+        description: error?.message,
+        status: "error",
+        duration: 4000,
+        isClosable: true,
+      });
+    } finally {
+      setIsUploadingImage(false);
+    }
+  };
 
   const setChoiceAt = (cIdx, value) => {
     const next = [...choices];
@@ -470,6 +515,36 @@ export default function ExtractionDraftQuestionCard({
             لا توجد صورة مستخرجة لهذا السؤال
           </Text>
         )}
+        <HStack mt={3} spacing={2} flexWrap="wrap">
+          <Input
+            ref={imageInputRef}
+            type="file"
+            accept="image/*"
+            display="none"
+            onChange={handleReplaceImage}
+          />
+          <Button
+            size="sm"
+            variant="outline"
+            colorScheme={accentScheme}
+            leftIcon={<FaUpload />}
+            isLoading={isUploadingImage}
+            onClick={() => imageInputRef.current?.click()}
+          >
+            {hasQuestionImage ? "استبدال الصورة بصورة من جهازك" : "رفع صورة للسؤال"}
+          </Button>
+          {onCopyImagesToFamily && hasQuestionImage && familyTargetCount > 0 && (
+            <Button
+              size="sm"
+              variant="outline"
+              colorScheme="teal"
+              leftIcon={<FaCopy />}
+              onClick={() => onCopyImagesToFamily(draft.id)}
+            >
+              نسخ الصورة لباقي النقاط ({familyTargetCount})
+            </Button>
+          )}
+        </HStack>
       </FormControl>
 
       {draft.questionTable?.content ? (
