@@ -87,6 +87,16 @@ const Video = () => {
           return;
         }
         const data = await fetchSecurePlayback(videoId, authToken);
+
+        // فيديوهات Drive لها صفحة مشغّل مستقلة
+        if (data?.streamType === "drive") {
+          navigate(
+            `/drive-video/${videoId}${urlToken ? `/${encodeURIComponent(urlToken)}` : ""}`,
+            { replace: true },
+          );
+          return;
+        }
+
         setPlayback(data);
         setError("");
       } catch (err) {
@@ -98,7 +108,7 @@ const Video = () => {
     };
 
     if (videoId) load();
-  }, [videoId, authToken]);
+  }, [videoId, authToken, navigate, urlToken]);
 
   useEffect(() => {
     if (!playback?.sessionId || !videoId) return undefined;
@@ -166,7 +176,7 @@ const Video = () => {
           bg={cardBg}
           borderRadius={{ base: "xl", md: "3xl" }}
           shadow={shadow}
-          overflow="hidden"
+          overflow="visible"
           borderWidth="1px"
           borderColor={borderColor}
         >
@@ -191,7 +201,13 @@ const Video = () => {
             </Box>
           ) : (
             <Box position="relative" p={{ base: 0, md: 6 }} bg={playerBg}>
-              <Box position="relative" maxW="1100px" mx="auto" borderRadius={{ base: "none", md: "2xl" }} overflow="hidden">
+              <Box
+                position="relative"
+                maxW="1100px"
+                mx="auto"
+                borderRadius={{ base: "none", md: "2xl" }}
+                overflow="visible"
+              >
                 <SecureVideoPlayer
                   playback={playback}
                   authToken={authToken}

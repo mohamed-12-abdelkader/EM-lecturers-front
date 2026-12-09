@@ -336,7 +336,15 @@ export default function LectureExamStudentQuestionCard({
           سؤال مقالي {question.points || question.grade ? `· ${question.points || question.grade} درجات` : ""}
         </Text>
         {hasText && (
-          <Text fontSize={{ base: "md", md: "lg" }} fontWeight="700" color={textColor} lineHeight="2" mb={3} sx={examQuestionTextSx}>
+          <Text
+            fontSize={{ base: "sm", md: "md" }}
+            fontWeight="600"
+            color={textColor}
+            lineHeight="1.85"
+            mb={3}
+            className="exam-q-text"
+            sx={examQuestionTextSx}
+          >
             {question.text}
           </Text>
         )}
@@ -370,7 +378,7 @@ export default function LectureExamStudentQuestionCard({
         bg={headerBg}
         borderBottomWidth="1px"
         borderColor={border}
-        display={compactHeader ? { base: "none", md: "flex" } : "flex"}
+        display={compactHeader ? "none" : "flex"}
       >
         <HStack spacing={3}>
           <Flex
@@ -438,19 +446,20 @@ export default function LectureExamStudentQuestionCard({
         {hasText && (
           <Box
             mb={hasImage && !isImageQuestion ? 4 : 0}
-            p={4}
-            borderRadius="2xl"
+            p={3}
+            borderRadius="xl"
             bg={questionBg}
             borderRightWidth="4px"
             borderColor="blue.400"
           >
             <Text
-              fontSize={{ base: "lg", md: "lg" }}
-              fontWeight="700"
+              fontSize={{ base: "sm", md: "md" }}
+              fontWeight="600"
               color={textColor}
-              lineHeight="2"
+              lineHeight="1.85"
               whiteSpace="pre-wrap"
               wordBreak="break-word"
+              className="exam-q-text"
               sx={examQuestionTextSx}
             >
               {renderFormattedExamText(question.text)}

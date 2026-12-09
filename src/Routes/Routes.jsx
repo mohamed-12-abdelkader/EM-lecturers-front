@@ -79,6 +79,7 @@ const Wallet = lazyPage(() => import("../pages/wallet/Wallet"));
 const TeacherWallet = lazyPage(() => import("../pages/wallet/TeacherWallet"));
 const TeacherDetails = lazyPage(() => import("../pages/teacher/TeacherDetails"));
 const Vedio = lazyPage(() => import("../pages/leacter/Vedio"));
+const DriveVideo = lazyPage(() => import("../pages/leacter/DriveVideo"));
 const AllTeacherLogin = lazyPage(() => import("../components/teacher/AllTeacherLogin"));
 const MyTeacher = lazyPage(() => import("../pages/myTeacher/MyTeacher"));
 const SuggestedTeachers = lazyPage(() => import("../pages/suggested-teachers/SuggestedTeachers"));
@@ -549,6 +550,7 @@ const AppRouter = () => {
         </Route>
 
         <Route path="video/:videoId/:token?" element={<Vedio />} />
+        <Route path="drive-video/:videoId/:token?" element={<DriveVideo />} />
         <Route
           path="CourseDetailsPage/:courseId/file/:fileId"
           element={
@@ -783,6 +785,7 @@ const AppRouter = () => {
         {/* Shared Routes (طالب + مدرس) */}
         <Route element={<ProtectedRoute auth={isTeacher || student} />}>
           <Route path="video/:videoId/:token?" element={<Vedio />} />
+          <Route path="drive-video/:videoId/:token?" element={<DriveVideo />} />
         </Route>
 
         {/* مسارات غير معرّفة: على المستأجر نعرض 404 عامة، وإلا 404 الرئيسية */}

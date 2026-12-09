@@ -64,13 +64,23 @@ const RootContent = () => {
   const hasUser = Boolean(userData);
   const path = location.pathname.toLowerCase();
   const isGuestMarketingHome = path === "/" && !hasUser && !tenantSubdomain;
+  const isCourseFileViewPage = /\/coursedetailspage\/[^/]+\/file\/[^/]+\/?$/.test(path);
+  /** صفحات حل الامتحان/الواجب — ملء الشاشة بدون نافبار */
+  const isExamTakeRoute =
+    /\/exam\/[^/]+\/take\/?$/.test(path) || /^\/essay-exam\/[^/]+\/?$/.test(path);
+  const isStudentComprehensiveExam =
+    Boolean(student) && /^\/comprehensiveexam\/[^/]+\/?$/.test(path);
+  const isImmersiveExamTakePage = isExamTakeRoute || isStudentComprehensiveExam;
   const showSidebarForTenantUser =
     Boolean(tenantSubdomain) && (Boolean(student) || Boolean(isTeacher));
   const showSidebar =
     (!tenantSubdomain || showSidebarForTenantUser) &&
     path !== "/landing" &&
     !isGuestMarketingHome &&
-    !location.pathname.startsWith("/video/");
+    !location.pathname.startsWith("/video/") &&
+    !location.pathname.startsWith("/drive-video/") &&
+    !isCourseFileViewPage &&
+    !isImmersiveExamTakePage;
   const hideStudentBottomNav =
     path === "/landing" ||
     isGuestMarketingHome ||
@@ -78,19 +88,19 @@ const RootContent = () => {
     path === "/signup" ||
     path === "/teacherchat" ||
     path.startsWith("/video/") ||
+    path.startsWith("/drive-video/") ||
     path.startsWith("/exam/") ||
     path.startsWith("/essay-exam/") ||
-    path.startsWith("/comprehensiveexam/");
-  const isStudentExamTake =
-    /\/exam\/[^/]+\/take\/?$/.test(path) ||
-    (Boolean(student) && path.startsWith("/comprehensiveexam/"));
+    path.startsWith("/comprehensiveexam/") ||
+    isCourseFileViewPage ||
+    isImmersiveExamTakePage;
   const showStudentBottomNav = Boolean(student) && hasUser && !hideStudentBottomNav;
 
   return (
     <NotificationProvider>
       <ForceArabicLocale />
       <SyncTheme />
-      {showSidebar && !isStudentExamTake && <SidebarWithHeader />}
+      {showSidebar && <SidebarWithHeader />}
       <Box pb={showStudentBottomNav ? { base: "76px", [BOTTOM_NAV_MAX_BP]: 0 } : 0} dir="rtl" lang="ar">
         <App />
       </Box>

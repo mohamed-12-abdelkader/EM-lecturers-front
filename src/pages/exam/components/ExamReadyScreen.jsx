@@ -19,6 +19,7 @@ import {
   AiOutlineFileText,
 } from "react-icons/ai";
 import { FaPlay } from "react-icons/fa";
+import StudentExamBackBar from "./StudentExamBackBar";
 
 const MotionBox = motion(Box);
 const BLUE = "#3182CE";
@@ -28,6 +29,7 @@ export default function ExamReadyScreen({
   examData,
   startingAttempt,
   onStart,
+  onBack,
   pageBg,
   cardBg,
   cardBorder,
@@ -54,14 +56,21 @@ export default function ExamReadyScreen({
 
   return (
     <Box
-      minH="100vh"
+      minH="100dvh"
       bg={pageBg}
       dir="rtl"
       position="relative"
       overflow="hidden"
-      pt={8}
       pb={12}
+      display="flex"
+      flexDirection="column"
     >
+      {typeof onBack === "function" ? (
+        <StudentExamBackBar
+          onBack={onBack}
+          title={examData?.title || (isResume ? "استكمال المحاولة" : "جاهز للبدء")}
+        />
+      ) : null}
       <Box
         position="absolute"
         inset={0}
@@ -72,7 +81,7 @@ export default function ExamReadyScreen({
         }}
       />
 
-      <Container maxW="container.sm" position="relative" zIndex={1}>
+      <Container maxW="container.sm" position="relative" zIndex={1} pt={6} flex="1">
         <MotionBox
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}

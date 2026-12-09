@@ -2,10 +2,10 @@ import React from "react";
 import { Text } from "@chakra-ui/react";
 import { renderFormattedExamText } from "../../utils/renderFormattedExamText";
 
-/** أنماط عرض نص الأسئلة — اتصال الحروف ووضوح العربية */
+/** أنماط عرض نص الأسئلة — خط عربي واضح ومقروء */
 export const examQuestionTextSx = {
-  fontFamily: "'Noto Sans Arabic', 'Noto Naskh Arabic', Tahoma, sans-serif",
-  letterSpacing: "normal",
+  fontFamily: "'Cairo', 'Noto Sans Arabic', Tahoma, sans-serif",
+  letterSpacing: "0.01em",
   fontVariationSettings: "normal",
   fontFeatureSettings: '"liga" 1, "calt" 1',
   textRendering: "optimizeLegibility",

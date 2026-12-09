@@ -1,23 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Box, Button, Center, Flex, Spinner, Text, useColorModeValue } from "@chakra-ui/react";
 import { courseFilesApiError, buildCourseFileViewApiUrl, getCourseFileViewHeaders } from "../../../api/courseFilesApi";
+import { openPdfDocument } from "../../../utils/pdfJsLoader";
 import FileScrollPanel from "./FileScrollPanel";
 import PdfViewerToolbar from "./PdfViewerToolbar";
-
-const PDFJS_VERSION = "4.0.379";
-const PDFJS_BASE = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/build`;
-
-let pdfjsLibPromise = null;
-
-async function loadPdfJs() {
-  if (!pdfjsLibPromise) {
-    pdfjsLibPromise = import(/* @vite-ignore */ `${PDFJS_BASE}/pdf.min.mjs`).then((lib) => {
-      lib.GlobalWorkerOptions.workerSrc = `${PDFJS_BASE}/pdf.worker.min.mjs`;
-      return lib;
-    });
-  }
-  return pdfjsLibPromise;
-}
 
 function LazyPdfPage({ pdf, pageNumber, scale, rootRef }) {
   const hostRef = useRef(null);
@@ -60,7 +46,12 @@ function LazyPdfPage({ pdf, pageNumber, scale, rootRef }) {
       setHeight(viewport.height);
 
       const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null;
-      await page.render({ canvasContext: ctx, viewport, transform }).promise;
+      await page.render({
+        canvasContext: ctx,
+        viewport,
+        transform,
+        intent: "display",
+      }).promise;
     })();
 
     return () => {
@@ -114,14 +105,9 @@ export default function PdfViewer({ fileId, fileName, onRetry }) {
       setPdf(null);
 
       try {
-        const pdfjs = await loadPdfJs();
-        loadingTask = pdfjs.getDocument({
+        loadingTask = await openPdfDocument({
           url: `${buildCourseFileViewApiUrl(fileId)}?client=app`,
           httpHeaders: getCourseFileViewHeaders(),
-          withCredentials: false,
-          cMapUrl: `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/cmaps/`,
-          cMapPacked: true,
-          standardFontDataUrl: `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/standard_fonts/`,
         });
         const doc = await loadingTask.promise;
         if (cancelled) {

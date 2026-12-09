@@ -12,22 +12,8 @@ import {
   useColorModeValue,
 } from "@chakra-ui/react";
 import { FiChevronLeft, FiChevronRight, FiZoomIn, FiZoomOut } from "react-icons/fi";
+import { openPdfDocument } from "../../../utils/pdfJsLoader";
 import FileScrollPanel from "./FileScrollPanel";
-
-const PDFJS_VERSION = "4.0.379";
-const PDFJS_BASE = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/build`;
-
-let pdfjsLibPromise = null;
-
-async function loadPdfJs() {
-  if (!pdfjsLibPromise) {
-    pdfjsLibPromise = import(/* @vite-ignore */ `${PDFJS_BASE}/pdf.min.mjs`).then((lib) => {
-      lib.GlobalWorkerOptions.workerSrc = `${PDFJS_BASE}/pdf.worker.min.mjs`;
-      return lib;
-    });
-  }
-  return pdfjsLibPromise;
-}
 
 function LazyPdfPage({ pdf, pageNumber, scale, rootRef }) {
   const hostRef = useRef(null);
@@ -68,7 +54,7 @@ function LazyPdfPage({ pdf, pageNumber, scale, rootRef }) {
       canvas.style.maxWidth = "100%";
       setHeight(viewport.height);
 
-      await page.render({ canvasContext: ctx, viewport }).promise;
+      await page.render({ canvasContext: ctx, viewport, intent: "display" }).promise;
     })();
 
     return () => {
@@ -108,9 +94,12 @@ export default function PdfJsScrollViewer({ src, fileName, onLoadError }) {
       setError(null);
       setPdf(null);
       try {
-        const pdfjs = await loadPdfJs();
-        const doc = await pdfjs.getDocument(src).promise;
-        if (cancelled) return;
+        const loadingTask = await openPdfDocument({ url: src });
+        const doc = await loadingTask.promise;
+        if (cancelled) {
+          doc.destroy();
+          return;
+        }
         setPdf(doc);
         setNumPages(doc.numPages);
         setPage(1);

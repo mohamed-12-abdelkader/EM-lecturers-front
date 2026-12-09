@@ -43,13 +43,13 @@ export default function ExamTakingActionBar({
       pb="max(12px, env(safe-area-inset-bottom))"
       backdropFilter="blur(10px)"
     >
-      <Box maxW="3xl" mx="auto">
+      <Box maxW="4xl" mx="auto">
         {!allAnswered && (
           <Flex
-            mb={2.5}
+            mb={2}
             px={3}
-            py={2}
-            borderRadius="xl"
+            py={1.5}
+            borderRadius="lg"
             bg={hintBg}
             justify="space-between"
             align="center"
@@ -69,10 +69,10 @@ export default function ExamTakingActionBar({
         {allAnswered && (
           <Button
             w="full"
-            h={{ base: "52px", md: "48px" }}
-            mb={2.5}
-            borderRadius="2xl"
-            fontSize={{ base: "md", md: "sm" }}
+            h={{ base: "46px", md: "44px" }}
+            mb={2}
+            borderRadius="xl"
+            fontSize="sm"
             fontWeight="800"
             color="white"
             leftIcon={<FaCheckCircle />}
@@ -80,20 +80,20 @@ export default function ExamTakingActionBar({
             onClick={onSubmit}
             bg="linear-gradient(135deg, #38A169 0%, #2F855A 100%)"
             _hover={{ filter: "brightness(1.05)" }}
-            boxShadow="0 12px 28px rgba(56,161,105,0.35)"
+            boxShadow="0 10px 24px rgba(56,161,105,0.3)"
           >
             تسليم الامتحان
           </Button>
         )}
 
-        <Flex gap={2.5} dir="rtl">
+        <Flex gap={2} dir="rtl">
           <Button
             flex={1}
-            h={{ base: "52px", md: "48px" }}
+            h={{ base: "46px", md: "44px" }}
             variant="outline"
-            borderRadius="2xl"
+            borderRadius="xl"
             fontWeight="800"
-            fontSize={{ base: "md", md: "sm" }}
+            fontSize="sm"
             borderColor="blue.200"
             color="blue.600"
             leftIcon={<FaChevronRight />}
@@ -105,16 +105,16 @@ export default function ExamTakingActionBar({
           </Button>
           <Button
             flex={1.35}
-            h={{ base: "52px", md: "48px" }}
-            borderRadius="2xl"
+            h={{ base: "46px", md: "44px" }}
+            borderRadius="xl"
             fontWeight="800"
-            fontSize={{ base: "md", md: "sm" }}
+            fontSize="sm"
             color="white"
             rightIcon={<FaChevronLeft />}
             onClick={onNext}
             isDisabled={isLast || submitLoading}
             bg={`linear-gradient(135deg, ${BLUE} 0%, ${BLUE_DARK} 100%)`}
-            boxShadow={`0 12px 28px ${BLUE}55`}
+            boxShadow={`0 10px 24px ${BLUE}44`}
             _hover={{ filter: "brightness(1.05)" }}
           >
             {isLast ? "آخر سؤال" : "التالي"}

@@ -1,17 +1,16 @@
 /**
- * هيدر جلسة امتحان الطالب — ثابت أعلى الشاشة مع مؤقت وتقدّم الأسئلة
+ * شريط علوي خفيف لجلسة امتحان/واجب الطالب — زر عودة + مؤقت + تقدّم مختصر
  */
 import {
   Badge,
   Box,
+  Button,
   Flex,
-  IconButton,
   Text,
+  useColorModeValue,
 } from "@chakra-ui/react";
-import { MdArrowBack } from "react-icons/md";
+import { MdArrowForward } from "react-icons/md";
 import ExamStudentProgress from "./ExamStudentProgress";
-
-const BLUE = "#3182CE";
 
 function formatRemainingTime(value) {
   if (value == null) return "--:--";
@@ -36,7 +35,16 @@ export default function ExamStudentSessionHeader({
   backDisabled = false,
   hasActiveAttempt = true,
 }) {
+  const barBg = useColorModeValue("white", "gray.900");
+  const border = useColorModeValue("gray.200", "gray.700");
+  const muted = useColorModeValue("gray.500", "gray.400");
+  const titleColor = useColorModeValue("gray.800", "gray.100");
+  const hoverBg = useColorModeValue("gray.100", "whiteAlpha.100");
+  const timerIdleBg = useColorModeValue("blue.50", "blue.900");
+  const timerIdleColor = useColorModeValue("blue.700", "blue.200");
+  const noTimeBg = useColorModeValue("gray.100", "whiteAlpha.200");
   const isUrgent = remainingSeconds != null && remainingSeconds < 300;
+
   const scheduleEndLabel = (() => {
     if (timingMode !== "fixed" || !scheduleEndAt) return null;
     const end = new Date(scheduleEndAt);
@@ -46,80 +54,80 @@ export default function ExamStudentSessionHeader({
 
   return (
     <Box
+      as="header"
       position="sticky"
       top={0}
       zIndex={30}
-      overflow="hidden"
-      bg={`linear-gradient(125deg, #0B1F3A 0%, ${BLUE} 58%, #2B6CB0 100%)`}
-      boxShadow="0 12px 32px rgba(11, 31, 58, 0.28)"
-      pt="max(10px, env(safe-area-inset-top))"
+      bg={barBg}
+      borderBottomWidth="1px"
+      borderColor={border}
+      boxShadow="sm"
+      pt={0}
       px={{ base: 3, md: 4 }}
-      pb={3}
+      pb={2}
     >
-      <Box
-        position="absolute"
-        inset={0}
-        opacity={0.2}
-        pointerEvents="none"
-        style={{
-          backgroundImage: "radial-gradient(rgba(255,255,255,0.4) 1px, transparent 1px)",
-          backgroundSize: "18px 18px",
-          maskImage: "radial-gradient(ellipse 80% 70% at 80% 0%, black, transparent)",
-        }}
-      />
-
-      <Box position="relative" zIndex={1} maxW="3xl" mx="auto">
-        <Flex align="center" gap={2.5} mb={3}>
-          <IconButton
-            aria-label="العودة"
-            icon={<MdArrowBack />}
+      <Box maxW="4xl" mx="auto">
+        <Flex align="center" gap={2} mb={2}>
+          <Button
+            size="sm"
             variant="ghost"
-            minW="44px"
-            h="44px"
-            borderRadius="xl"
-            color="white"
-            bg="whiteAlpha.150"
-            _hover={{ bg: "whiteAlpha.250" }}
+            borderRadius="lg"
+            fontWeight="800"
+            color={titleColor}
+            leftIcon={<MdArrowForward />}
             onClick={onBack}
             isDisabled={backDisabled}
-          />
-          <Box flex={1} minW={0}>
-            <Text fontWeight="800" fontSize={{ base: "sm", md: "md" }} color="white" noOfLines={1}>
+            px={2}
+            h="36px"
+            minW="auto"
+            _hover={{ bg: hoverBg }}
+          >
+            عودة
+          </Button>
+
+          <Box flex={1} minW={0} textAlign="right">
+            <Text
+              fontWeight="800"
+              fontSize={{ base: "sm", md: "md" }}
+              color={titleColor}
+              noOfLines={1}
+            >
               {examTitle || "الامتحان"}
             </Text>
-            <Text fontSize="xs" color="whiteAlpha.800" fontWeight="600">
+            <Text fontSize="xs" color={muted} fontWeight="600" noOfLines={1}>
               سؤال {currentIndex + 1} من {totalQuestions}
               {answeredCount > 0 ? ` · ${answeredCount} مجاب` : ""}
               {scheduleEndLabel ? ` · ينتهي ${scheduleEndLabel}` : ""}
             </Text>
           </Box>
+
           {remainingSeconds != null ? (
             <Badge
-              px={3}
-              py={2}
-              minW="78px"
+              px={2.5}
+              py={1.5}
+              minW="68px"
               textAlign="center"
-              borderRadius="xl"
-              fontSize={{ base: "md", md: "sm" }}
+              borderRadius="lg"
+              fontSize="sm"
               fontFamily="mono"
               fontWeight="800"
-              bg={isUrgent ? "red.500" : "white"}
-              color={isUrgent ? "white" : "blue.700"}
-              boxShadow={isUrgent ? "0 0 0 3px rgba(229,62,62,0.25)" : "sm"}
+              bg={isUrgent ? "red.500" : timerIdleBg}
+              color={isUrgent ? "white" : timerIdleColor}
               title={scheduleEndLabel ? `موعد النهاية: ${scheduleEndLabel}` : undefined}
             >
               {formatRemainingTime(remainingSeconds)}
             </Badge>
           ) : (
             <Badge
-              px={3}
-              py={2}
-              borderRadius="xl"
+              px={2}
+              py={1.5}
+              borderRadius="lg"
               fontSize="xs"
-              bg="whiteAlpha.200"
-              color="white"
+              fontWeight="700"
+              bg={noTimeBg}
+              color={muted}
             >
-              بدون حد زمني
+              بلا وقت
             </Badge>
           )}
         </Flex>
@@ -135,7 +143,6 @@ export default function ExamStudentSessionHeader({
           hasActiveAttempt={hasActiveAttempt}
           compact
           onGoToQuestion={onGoToQuestion}
-          onDarkSurface
         />
       </Box>
     </Box>

@@ -1,4 +1,14 @@
 import baseUrl from "./baseUrl";
+import { getApiOrigin } from "./apiConfig";
+import { isGoogleDriveUrl } from "../utils/googleDriveEmbed";
+
+/** بث Drive عبر السيرفر (نفس الأصل) — يعمل مع <video controls> */
+export function buildDriveStreamProxyUrl(videoId, token) {
+  if (!videoId || !token) return null;
+  const origin = getApiOrigin();
+  const path = `/api/course/video/${encodeURIComponent(String(videoId))}/drive-stream?access_token=${encodeURIComponent(token)}`;
+  return `${origin}${path}`;
+}
 
 function authHeaders(token) {
   return { Authorization: `Bearer ${token}` };
@@ -60,6 +70,17 @@ function normalizePlaybackPayload(data, legacyUrl) {
       sessionId,
       streamType: "youtube",
       youtubeUrl: url,
+      watermark: root.watermark || {},
+      resumePosition: 0,
+      viewId: sessionId,
+    };
+  }
+
+  if (isGoogleDriveUrl(url)) {
+    return {
+      sessionId,
+      streamType: "drive",
+      driveUrl: url,
       watermark: root.watermark || {},
       resumePosition: 0,
       viewId: sessionId,

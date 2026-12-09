@@ -35,11 +35,11 @@ body {
   direction: rtl;
 }
 
-/* نص الأسئلة: اتصال الحروف ووضوح العربية بدون letter-spacing من Changa */
+/* نص الأسئلة: Cairo أوضح وأهدأ من Changa */
 .exam-q-text,
 [data-exam-q-text] {
-  font-family: "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, sans-serif !important;
-  letter-spacing: normal !important;
+  font-family: "Cairo", "Noto Sans Arabic", Tahoma, sans-serif !important;
+  letter-spacing: 0.01em !important;
   font-variation-settings: normal;
   font-feature-settings: "liga" 1, "calt" 1;
   text-rendering: optimizeLegibility;

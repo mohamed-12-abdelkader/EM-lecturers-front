@@ -789,7 +789,7 @@ export function StudentQuestionPanel({
         bg={headerBg}
         borderBottomWidth="1px"
         borderColor={border}
-        display={compactHeader ? { base: "none", md: "flex" } : "flex"}
+        display={compactHeader ? "none" : "flex"}
       >
         <HStack spacing={3}>
           <Flex
@@ -827,7 +827,7 @@ export function StudentQuestionPanel({
         </Badge>
       </Flex>
 
-      <Box p={{ base: 4, md: 5 }}>
+      <Box p={{ base: 3, md: 5 }}>
         {passageContent && <ExamPassageBlock content={passageContent} variant="student" />}
 
         {(questionText || questionImage) && (
@@ -846,10 +846,11 @@ export function StudentQuestionPanel({
             >
               {questionText && (
                 <Text
-                  fontSize={{ base: "md", md: "lg" }}
-                  fontWeight="700"
+                  fontSize={{ base: "sm", md: "md" }}
+                  fontWeight="600"
                   color={textColor}
-                  lineHeight="2"
+                  lineHeight="1.85"
+                  className="exam-q-text"
                   sx={examQuestionTextSx}
                 >
                   {renderFormattedExamText(questionText)}

@@ -588,10 +588,14 @@ export default function StudentCourseExamPage() {
   return (
     <Box
       bg={pageBg}
-      minH="100dvh"
+      position="fixed"
+      inset={0}
+      zIndex={1500}
       dir="rtl"
       display="flex"
       flexDirection="column"
+      overflow="hidden"
+      style={{ fontFamily: "'Cairo', 'Noto Sans Arabic', sans-serif" }}
     >
       <ExamStudentSessionHeader
         examTitle={
@@ -617,10 +621,12 @@ export default function StudentCourseExamPage() {
         <>
           <Box
             flex="1"
-            px={{ base: 3, md: 4 }}
-            pt={{ base: 3, md: 5 }}
-            pb={{ base: allAnswered ? "168px" : "132px", md: allAnswered ? "160px" : "124px" }}
-            maxW="3xl"
+            minH={0}
+            overflowY="auto"
+            px={{ base: 3, md: 5 }}
+            pt={{ base: 2, md: 3 }}
+            pb={{ base: allAnswered ? "148px" : "112px", md: allAnswered ? "140px" : "104px" }}
+            maxW="4xl"
             w="full"
             mx="auto"
           >

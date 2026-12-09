@@ -1,12 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  FaCopy,
-  FaKey,
-  FaTrophy,
-  FaStar,
-  FaMedal,
-} from "react-icons/fa";
+import { FaCopy, FaKey, FaTrophy } from "react-icons/fa";
 import { motion, useReducedMotion } from "framer-motion";
 import { useToast } from "@chakra-ui/react";
 import { hpContainer } from "../homeTheme";
@@ -15,8 +9,8 @@ import { fetchStudentPointsSummary } from "../../../api/teacherPointsApi";
 import useTeacherPlatformBrand from "../../../Hooks/teacher/useTeacherPlatformBrand";
 
 const EASE = [0.22, 1, 0.36, 1];
-const FALLBACK_BLUE = "#3182CE";
-const FALLBACK_ORANGE = "#DD6B20";
+const FALLBACK_BLUE = "#2563EB";
+const FALLBACK_ORANGE = "#EA580C";
 
 function greetingForHour() {
   const hour = new Date().getHours();
@@ -54,30 +48,16 @@ function HeroPointsCard({ accent = FALLBACK_ORANGE }) {
     <Link
       to="/my-points"
       data-tour-id="home-points"
-      className="group relative isolate w-full shrink-0 overflow-hidden rounded-xl border border-white/25 bg-white/15 p-3 text-right shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] backdrop-blur-md transition hover:bg-white/25 hover:no-underline sm:rounded-2xl sm:p-5 lg:w-[280px]"
+      className="group relative w-full shrink-0 overflow-hidden rounded-xl border border-white/20 bg-white/12 p-3 text-right backdrop-blur-md transition hover:bg-white/18 hover:no-underline sm:w-[260px] sm:rounded-2xl sm:p-5"
     >
-      <FaTrophy
-        aria-hidden
-        className="pointer-events-none absolute -bottom-4 -left-3 rotate-[-16deg] text-[4.5rem] text-white/20 transition duration-300 group-hover:rotate-[-8deg] group-hover:scale-110 sm:text-[7rem]"
-      />
-      <FaStar
-        aria-hidden
-        className="pointer-events-none absolute -top-1 left-8 hidden rotate-12 text-3xl sm:block"
-        style={{ color: `${accent}99` }}
-      />
-      <FaMedal
-        aria-hidden
-        className="pointer-events-none absolute bottom-10 left-14 hidden rotate-[20deg] text-2xl text-white/25 sm:block"
-      />
-
       <div className="relative z-[1]">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <p className="text-[10px] font-bold text-white/85 sm:text-[11px]">نقاطك في الصف</p>
-            <p className="mt-0.5 hidden text-xs font-medium text-white/70 sm:block">رصيدك الحالي</p>
+            <p className="text-[10px] font-bold text-white/80 sm:text-[11px]">نقاطك</p>
+            <p className="mt-0.5 hidden text-xs font-medium text-white/65 sm:block">رصيدك الحالي</p>
           </div>
           <span
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-white shadow-md sm:h-10 sm:w-10 sm:rounded-xl"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-white sm:h-9 sm:w-9 sm:rounded-xl"
             style={{ background: accent }}
           >
             <FaTrophy className="text-xs sm:text-sm" />
@@ -85,15 +65,15 @@ function HeroPointsCard({ accent = FALLBACK_ORANGE }) {
         </div>
 
         {loading ? (
-          <div className="mt-2 h-8 w-20 animate-pulse rounded-lg bg-white/20 sm:mt-3 sm:h-11 sm:w-28" />
+          <div className="mt-2 h-7 w-20 animate-pulse rounded-lg bg-white/20 sm:mt-3 sm:h-9 sm:w-24" />
         ) : (
-          <p className="mt-1.5 font-cairo text-2xl font-extrabold tabular-nums tracking-tight text-white sm:mt-2 sm:text-5xl">
+          <p className="mt-1.5 font-cairo text-2xl font-extrabold tabular-nums tracking-tight text-white sm:mt-2 sm:text-4xl">
             {points.toLocaleString("ar-EG")}
           </p>
         )}
 
-        <p className="mt-1 text-[10px] font-semibold leading-snug text-white/80 sm:mt-1.5 sm:text-xs">
-          {showRank ? `ترتيبك في المتفوقين: ${rank}` : "أعلى 10 يظهر ترتيبهم فقط"}
+        <p className="mt-1 text-[10px] font-semibold leading-snug text-white/75 sm:mt-1.5 sm:text-[11px]">
+          {showRank ? `ترتيبك بين المتفوقين: ${rank}` : "تابع تقدّمك يومياً"}
         </p>
       </div>
     </Link>
@@ -104,9 +84,7 @@ export default function HomeProHero({
   studentName,
   studentId,
   enrolledCount = 0,
-  coursesCount = 0,
   availableToJoin = 0,
-  upcomingLecturesCount = 0,
   onCourseActivated,
   enrolledCourseIds = [],
 }) {
@@ -116,10 +94,9 @@ export default function HomeProHero({
 
   const accent = platformBrand.accent || FALLBACK_BLUE;
   const accentSoft = platformBrand.accentSoft || FALLBACK_ORANGE;
-  const accent2 = platformBrand.accent2 || "#1A365D";
   const heroGradient =
     platformBrand.heroGradient ||
-    `linear-gradient(135deg, ${FALLBACK_BLUE} 0%, #2B6CB0 55%, #1A365D 100%)`;
+    `linear-gradient(135deg, #1E40AF 0%, ${FALLBACK_BLUE} 48%, #1E3A8A 100%)`;
 
   const displayId = studentId != null && studentId !== "" ? String(studentId) : null;
   const firstName = (studentName || "عزيزي الطالب").split(" ")[0];
@@ -141,61 +118,39 @@ export default function HomeProHero({
   };
 
   return (
-    <section className="w-full pt-2 sm:pt-5" dir="rtl">
+    <section className="w-full pt-1 sm:pt-3" dir="rtl">
       <div className={hpContainer}>
         <motion.div
-          initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: EASE }}
-          className="relative overflow-hidden rounded-xl px-3.5 py-4 shadow-md sm:rounded-2xl sm:px-8 sm:py-8 sm:shadow-lg"
-          style={{
-            background: heroGradient,
-            boxShadow: `0 22px 48px -22px ${accent}88`,
-          }}
+          transition={{ duration: 0.3, ease: EASE }}
+          className="relative overflow-hidden rounded-xl px-3 py-3.5 sm:rounded-3xl sm:px-7 sm:py-7"
+          style={{ background: heroGradient }}
         >
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-0 opacity-90"
+            className="pointer-events-none absolute inset-0"
             style={{
-              backgroundImage: `radial-gradient(ellipse 70% 80% at 100% 0%, ${accent}55, transparent 52%), radial-gradient(ellipse 55% 65% at 0% 100%, rgba(255,255,255,0.14), transparent 55%)`,
-            }}
-          />
-          <FaTrophy
-            aria-hidden
-            className="pointer-events-none absolute -left-8 top-1/2 hidden -translate-y-1/2 text-[15rem] text-white/10 lg:block"
-          />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-white/10 blur-2xl sm:-right-10 sm:-top-10 sm:h-40 sm:w-40"
-          />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -bottom-10 left-6 h-28 w-28 rounded-full blur-2xl sm:-bottom-16 sm:left-10 sm:h-44 sm:w-44"
-            style={{ background: `${accentSoft}33` }}
-          />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px]"
-            style={{
-              background: `linear-gradient(90deg, ${accentSoft}, ${accent}, transparent)`,
+              background:
+                "radial-gradient(ellipse 60% 70% at 100% 0%, rgba(255,255,255,0.14), transparent 55%), radial-gradient(ellipse 45% 50% at 0% 100%, rgba(0,0,0,0.12), transparent 50%)",
             }}
           />
 
-          <div className="relative z-[1] flex flex-col gap-3.5 sm:gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="relative z-[1] flex flex-col gap-3 sm:gap-5 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
             <div className="min-w-0 flex-1">
-              <span className="mb-2 inline-flex rounded-full bg-black/25 px-3 py-1 text-[11px] font-extrabold text-white">
+              <span className="mb-1.5 inline-flex rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold text-white/90 backdrop-blur-sm sm:mb-2.5 sm:px-3 sm:py-1 sm:text-[11px]">
                 {todayLabel}
               </span>
               <h1 className="font-cairo text-lg font-extrabold leading-snug tracking-tight text-white sm:text-3xl">
                 {greeting}، {firstName}
               </h1>
-              <p className="mt-1.5 max-w-xl text-xs font-semibold leading-6 text-white/85 sm:mt-2 sm:text-sm">
+              <p className="mt-1 hidden max-w-lg font-cairo text-sm font-medium leading-7 text-white/85 sm:mt-2 sm:block">
                 {platformBrand.specialty
-                  ? `منصة ${platformBrand.specialty} — تابع كورساتك ونقاطك من مكان واحد`
+                  ? `منصة ${platformBrand.specialty} — كورساتك ونقاطك في مكان واحد`
                   : `تابع كورساتك ونقاطك في منصة ${platformBrand.brandName || "المدرس"}`}
               </p>
 
-              <div className="mt-3.5 flex flex-wrap items-center gap-2 sm:mt-5 sm:gap-2.5">
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 sm:mt-5 sm:gap-2.5">
                 <HomeProActivateCourse
                   onActivated={onCourseActivated}
                   enrolledCourseIds={enrolledCourseIds}
@@ -203,7 +158,7 @@ export default function HomeProHero({
                     <button
                       type="button"
                       onClick={open}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-white shadow-md transition hover:brightness-95 sm:gap-2 sm:rounded-xl sm:px-4 sm:py-2.5 sm:text-sm"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-white transition hover:brightness-95 sm:gap-2 sm:rounded-xl sm:px-4 sm:py-2.5 sm:text-sm"
                       style={{
                         background:
                           platformBrand.layout === "ember" ? accent : FALLBACK_ORANGE,
@@ -219,17 +174,17 @@ export default function HomeProHero({
                   <button
                     type="button"
                     onClick={copyStudentId}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-2 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/25 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-white/12 px-2.5 py-2 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/20 sm:gap-2 sm:rounded-xl sm:px-3.5 sm:py-2.5 sm:text-sm"
                   >
-                    <span className="opacity-85">كود الطالب</span>
+                    <span className="opacity-80">كودك</span>
                     <span className="tabular-nums tracking-wide">{displayId}</span>
-                    <FaCopy className="text-[10px] opacity-80 sm:text-xs" />
+                    <FaCopy className="text-[10px] opacity-75 sm:text-xs" />
                   </button>
                 ) : null}
 
                 {(enrolledCount > 0 || availableToJoin > 0) && (
-                  <span className="inline-flex items-center rounded-full bg-white/12 px-3 py-1.5 text-[11px] font-bold text-white/90">
-                    {enrolledCount.toLocaleString("ar-EG")} كورس مشترك
+                  <span className="inline-flex items-center rounded-lg bg-white/10 px-2.5 py-1.5 text-[10px] font-bold text-white/90 sm:rounded-xl sm:px-3 sm:py-2 sm:text-xs">
+                    {enrolledCount.toLocaleString("ar-EG")} مشترك
                     {availableToJoin > 0
                       ? ` · ${availableToJoin.toLocaleString("ar-EG")} متاح`
                       : ""}

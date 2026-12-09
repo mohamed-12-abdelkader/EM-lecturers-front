@@ -8,8 +8,8 @@ import {
   FaUserGraduate,
 } from "react-icons/fa";
 
-const BLUE = "#3182CE";
-const ORANGE = "#DD6B20";
+const BLUE = "#2563EB";
+const ORANGE = "#EA580C";
 
 const DEFAULT_COURSE_COVER =
   "https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=800&q=80";
@@ -76,24 +76,24 @@ export default function HomePlatformCourseCard({
 
   return (
     <article
-      className="group relative flex h-full flex-col overflow-hidden rounded-[1.35rem] bg-white shadow-[0_12px_40px_-24px_rgba(15,23,42,0.45)] ring-1 ring-slate-200/80 transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_22px_50px_-22px_rgba(49,130,206,0.4)] dark:bg-slate-900 dark:ring-slate-700"
+      className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-white shadow-[0_8px_28px_-20px_rgba(15,23,42,0.35)] ring-1 ring-slate-200/70 transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_32px_-20px_rgba(37,99,235,0.28)] dark:bg-slate-900 dark:ring-slate-700"
     >
       <div
-        className="absolute inset-y-0 right-0 w-1.5 opacity-90"
+        className="absolute inset-y-0 right-0 w-1 opacity-80"
         style={{ background: accent }}
         aria-hidden
       />
 
-      <div className="relative mx-3 mt-3 overflow-hidden rounded-[1.1rem]">
+      <div className="relative mx-3 mt-3 overflow-hidden rounded-xl">
         <div className="relative aspect-[16/10] overflow-hidden bg-slate-100 dark:bg-slate-800">
           <img
             src={cover}
             alt={course.title || "كورس"}
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-110"
+            className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
             loading="lazy"
             onError={handleCoverError}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/75 via-[#0F172A]/15 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/65 via-[#0F172A]/10 to-transparent" />
 
           <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
             {gradeLabel ? (
@@ -134,7 +134,7 @@ export default function HomePlatformCourseCard({
           </span>
         </div>
 
-        <h3 className="line-clamp-2 min-h-[2.9rem] font-cairo text-[1.05rem] font-extrabold leading-snug tracking-tight text-slate-900 transition group-hover:text-[#3182CE] dark:text-white dark:group-hover:text-blue-300">
+        <h3 className="line-clamp-2 min-h-[2.6rem] font-cairo text-[0.98rem] font-extrabold leading-snug tracking-tight text-slate-900 transition group-hover:text-[#2563EB] dark:text-white dark:group-hover:text-blue-300">
           {course.title}
         </h3>
 

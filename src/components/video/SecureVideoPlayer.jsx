@@ -1,9 +1,14 @@
-import { useEffect, useRef, useMemo } from "react";
-import { Box, Text } from "@chakra-ui/react";
+import { useEffect, useRef, useMemo, useState, useCallback } from "react";
+import { Box, Text, Button, VStack, HStack, Badge, Icon, Center } from "@chakra-ui/react";
+import { FaPlay } from "react-icons/fa";
 import Plyr from "plyr";
 import Hls from "hls.js";
 import "plyr/dist/plyr.css";
 import { getYouTubeVideoId, YOUTUBE_PLYR_OPTIONS } from "../../utils/youtubeEmbed";
+import {
+  getGoogleDrivePreviewUrl,
+  getGoogleDriveThumbnailUrl,
+} from "../../utils/googleDriveEmbed";
 
 const PLYR_I18N = {
   restart: "إعادة التشغيل",
@@ -230,12 +235,112 @@ function SecureBunnyPlayer({ embedUrl }) {
       <iframe
         src={src}
         title="محتوى محمي"
-        className="h-full w-full border-0"
+        className="secure-video-iframe h-full w-full border-0"
         allow="accelerometer; autoplay; encrypted-media; gyroscope; fullscreen"
         allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"
+        style={{ pointerEvents: "auto" }}
       />
     </Box>
+  );
+}
+
+/**
+ * مشغّل Google Drive داخل الموقع فقط (بدون تحويل لتاب Drive).
+ * الملف غالباً HEVC/QuickTime → بث <video> يظهر شاشة سوداء، لذلك نستخدم iframe Drive.
+ */
+function SecureDrivePlayer({ driveUrl }) {
+  const previewUrl = getGoogleDrivePreviewUrl(driveUrl);
+  const autoplayUrl = getGoogleDrivePreviewUrl(driveUrl, { autoplay: true });
+  const thumbUrl = getGoogleDriveThumbnailUrl(driveUrl);
+  const [started, setStarted] = useState(false);
+  const [iframeKey, setIframeKey] = useState(0);
+
+  const startInPage = useCallback(() => {
+    setStarted(true);
+    setIframeKey((k) => k + 1);
+  }, []);
+
+  if (!previewUrl) {
+    return (
+      <Box p={8} textAlign="center">
+        <Text color="white">رابط فيديو Google Drive غير صالح</Text>
+      </Box>
+    );
+  }
+
+  return (
+    <VStack spacing={3} align="stretch" w="full">
+      <HStack justify="space-between" px={1} flexWrap="wrap" gap={2}>
+        <Badge colorScheme="green" borderRadius="md" px={2} py={1}>
+          Google Drive
+        </Badge>
+        <Button size="sm" colorScheme="green" leftIcon={<FaPlay />} onClick={startInPage}>
+          {started ? "إعادة التشغيل" : "تشغيل الفيديو"}
+        </Button>
+      </HStack>
+
+      <Box
+        position="relative"
+        w="full"
+        pt="56.25%"
+        bg="black"
+        borderRadius="xl"
+        overflow="hidden"
+        borderWidth="1px"
+        borderColor="whiteAlpha.200"
+      >
+        {!started ? (
+          <Center
+            position="absolute"
+            inset={0}
+            bgImage={thumbUrl ? `url(${thumbUrl})` : undefined}
+            bgSize="cover"
+            bgPos="center"
+            cursor="pointer"
+            onClick={startInPage}
+            role="button"
+            aria-label="تشغيل الفيديو داخل الموقع"
+            _before={{
+              content: '""',
+              position: "absolute",
+              inset: 0,
+              bg: "blackAlpha.55",
+            }}
+          >
+            <VStack spacing={3} position="relative" zIndex={1}>
+              <Center w="72px" h="72px" borderRadius="full" bg="green.500" boxShadow="lg">
+                <Icon as={FaPlay} color="white" boxSize={7} ml={1} />
+              </Center>
+              <Text color="white" fontWeight="bold" fontSize="md">
+                اضغط للتشغيل داخل الموقع
+              </Text>
+            </VStack>
+          </Center>
+        ) : (
+          <iframe
+            key={iframeKey}
+            src={autoplayUrl || previewUrl}
+            title="مشغل فيديو Google Drive"
+            className="secure-video-iframe"
+            allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write"
+            allowFullScreen
+            style={{
+              border: 0,
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              pointerEvents: "auto",
+            }}
+          />
+        )}
+      </Box>
+
+      <Text fontSize="xs" color="whiteAlpha.700" textAlign="center">
+        التشغيل داخل الصفحة عبر مشغّل Drive. إذا لم يبدأ تلقائياً اضغط زر التشغيل داخل الإطار.
+      </Text>
+    </VStack>
   );
 }
 
@@ -290,6 +395,8 @@ export default function SecureVideoPlayer({ playback, authToken, onPlayerReady, 
       );
     case "youtube":
       return <SecureYoutubePlayer youtubeUrl={playback.youtubeUrl} onPlayerReady={onPlayerReady} />;
+    case "drive":
+      return <SecureDrivePlayer driveUrl={playback.driveUrl} />;
     case "bunny":
       return <SecureBunnyPlayer embedUrl={playback.embedUrl} />;
     case "progressive":

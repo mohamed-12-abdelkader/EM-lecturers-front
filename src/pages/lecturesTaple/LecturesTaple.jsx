@@ -29,6 +29,7 @@ import {
   FaVideo,
 } from "react-icons/fa";
 import { getYouTubeVideoId } from "../../utils/youtubeEmbed";
+import { getLectureVideoWatchPath } from "../../utils/lectureVideoWatchPath";
 import { MdSchedule, MdReplay } from "react-icons/md";
 import { Link } from "react-router-dom";
 import baseUrl from "../../api/baseUrl";
@@ -755,7 +756,7 @@ function LectureCard({
             {lecture.videos?.length > 0 ? (
               <SimpleGrid columns={{ base: 1, md: 2 }} spacing={3}>
                 {lecture.videos.map((video) => (
-                  <Link key={video.id} to={`/video/${video.id}`} style={{ textDecoration: "none" }}>
+                  <Link key={video.id} to={getLectureVideoWatchPath(video)} style={{ textDecoration: "none" }}>
                     <HStack
                       spacing={3}
                       p={2.5}

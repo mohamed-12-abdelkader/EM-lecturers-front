@@ -381,7 +381,7 @@ export default function ExamAttemptResultScreen({
                 </Heading>
                 {result.wrongQuestions.map((question, index) => (
                   <WrongQuestionCard
-                    key={question.id ?? index}
+                    key={`${question.questionId ?? question.id ?? 'q'}-${index}`}
                     question={question}
                     index={index}
                     onZoomImage={onZoomImage}

@@ -67,6 +67,8 @@ import {
 import LectureActivateCodeForm, { LectureActivationTimer } from "./LectureActivateCodeForm";
 import LectureActivationCodesModal from "./LectureActivationCodesModal";
 import { formatLectureExamDurationLabel } from "../../../utils/examFlowUtils";
+import { getLectureVideoWatchPath } from "../../../utils/lectureVideoWatchPath";
+import { isGoogleDriveUrl } from "../../../utils/googleDriveEmbed";
 
 const EASE = [0.22, 1, 0.36, 1];
 
@@ -353,20 +355,26 @@ function StudentVideoCard({ video, index, recommended }) {
   const CtaIcon = state.icon;
   const isDone = state.key === "done";
   const isStarted = state.key === "started";
+  const isDrive = isGoogleDriveUrl(video?.video_url || video?.videoUrl || "");
+  const watchPath = getLectureVideoWatchPath(video);
 
   return (
     <Link
-      to={`/video/${video.id}`}
+      to={watchPath}
       className={`flex items-center gap-2.5 rounded-xl border bg-white px-2.5 py-2 transition-colors dark:bg-slate-900 ${
         recommended
-          ? "border-blue-300 dark:border-blue-600"
-          : "border-slate-200 hover:border-blue-300 dark:border-slate-700 dark:hover:border-blue-700"
+          ? isDrive
+            ? "border-green-300 dark:border-green-600"
+            : "border-blue-300 dark:border-blue-600"
+          : isDrive
+            ? "border-green-200 hover:border-green-400 dark:border-green-800 dark:hover:border-green-600"
+            : "border-slate-200 hover:border-blue-300 dark:border-slate-700 dark:hover:border-blue-700"
       }`}
       dir="rtl"
     >
       <span
         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold text-white ${
-          isDone ? "bg-emerald-500" : isStarted ? "bg-blue-500" : "bg-blue-500"
+          isDone ? "bg-emerald-500" : isDrive ? "bg-green-600" : "bg-blue-500"
         }`}
       >
         {isDone ? <FaCheckCircle className="text-xs" /> : <FaPlay className="ms-px text-[10px]" />}
@@ -376,6 +384,11 @@ function StudentVideoCard({ video, index, recommended }) {
           <h5 className="truncate text-xs font-bold text-slate-800 dark:text-slate-100">
             {video.title || `الفيديو ${index + 1}`}
           </h5>
+          {isDrive ? (
+            <span className="shrink-0 rounded bg-green-50 px-1 py-px text-[9px] font-bold text-green-700 dark:bg-green-950/40 dark:text-green-300">
+              Drive
+            </span>
+          ) : null}
           {recommended ? (
             <span className="shrink-0 rounded bg-orange-50 px-1 py-px text-[9px] font-bold text-orange-600 dark:bg-orange-950/40 dark:text-orange-300">
               التالي
@@ -390,7 +403,9 @@ function StudentVideoCard({ video, index, recommended }) {
         className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
           isDone
             ? "border border-emerald-500 text-emerald-700 dark:text-emerald-300"
-            : "bg-blue-500 text-white"
+            : isDrive
+              ? "bg-green-600 text-white"
+              : "bg-blue-500 text-white"
         }`}
       >
         <CtaIcon className="text-[9px]" />
@@ -440,11 +455,15 @@ function VideoRow({ video, index, canManage, handleDeleteVideo, recommended = fa
 
       <div className="flex shrink-0 items-center gap-1">
         <Link
-          to={`/video/${video.id}`}
+          to={getLectureVideoWatchPath(video)}
           className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
             isDone || isStarted
-              ? "border border-blue-500 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/40"
-              : "bg-blue-500 text-white hover:bg-blue-600"
+              ? isGoogleDriveUrl(video?.video_url || video?.videoUrl || "")
+                ? "border border-green-600 text-green-700 hover:bg-green-50 dark:text-green-300 dark:hover:bg-green-950/40"
+                : "border border-blue-500 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+              : isGoogleDriveUrl(video?.video_url || video?.videoUrl || "")
+                ? "bg-green-600 text-white hover:bg-green-700"
+                : "bg-blue-500 text-white hover:bg-blue-600"
           }`}
         >
           {isDone ? <FaRedo className="text-[9px]" /> : <FaPlay className="text-[9px]" />}

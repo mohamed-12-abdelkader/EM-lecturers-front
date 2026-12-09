@@ -50,6 +50,7 @@ import {
 import { FaBookOpen } from "react-icons/fa";
 import AiQuestionExtractionModal from "./components/AiQuestionExtractionModal";
 import ExamReadyScreen from "./components/ExamReadyScreen";
+import StudentExamBackBar from "./components/StudentExamBackBar";
 import ExamStudentSessionHeader from "./components/ExamStudentSessionHeader";
 import ExamTakingActionBar from "./components/ExamTakingActionBar";
 import ExamResultPanel from "./components/ExamResultPanel";
@@ -2144,8 +2145,9 @@ const ComprehensiveExam = () => {
 
   if (error) {
     return (
-      <Box minH="100vh" bg={pageBg} pt={isStaff ? "100px" : 6} pb={10} dir="rtl">
-        <Container maxW="container.md">
+      <Box minH="100dvh" bg={pageBg} dir="rtl" display="flex" flexDirection="column">
+        {!isStaff ? <StudentExamBackBar onBack={() => navigate(-1)} title="خطأ" /> : null}
+        <Container maxW="container.md" pt={isStaff ? "100px" : 6} pb={10}>
           <Box
             p={8}
             borderRadius="2xl"
@@ -2183,8 +2185,9 @@ const ComprehensiveExam = () => {
 
     if (examStatus === "hidden") {
       return (
-        <Box minH="100vh" bg={pageBg} pt={6} pb={10} dir="rtl">
-          <Container maxW="container.sm">
+        <Box minH="100dvh" bg={pageBg} dir="rtl" display="flex" flexDirection="column">
+          <StudentExamBackBar onBack={() => navigate(-1)} title={examData?.title || "الامتحان"} />
+          <Container maxW="container.sm" pt={6} pb={10}>
             <Box
               p={8}
               borderRadius="2xl"
@@ -2212,8 +2215,9 @@ const ComprehensiveExam = () => {
 
     if (examStatus === "not_open_yet") {
       return (
-        <Box minH="100vh" bg={pageBg} pt={6} pb={10} dir="rtl">
-          <Container maxW="container.sm">
+        <Box minH="100dvh" bg={pageBg} dir="rtl" display="flex" flexDirection="column">
+          <StudentExamBackBar onBack={() => navigate(-1)} title={examData?.title || "الامتحان"} />
+          <Container maxW="container.sm" pt={6} pb={10}>
             <Box
               p={8}
               borderRadius="2xl"
@@ -2247,8 +2251,9 @@ const ComprehensiveExam = () => {
 
     if (examStatus === "closed") {
       return (
-        <Box minH="100vh" bg={pageBg} pt={6} pb={10} dir="rtl">
-          <Container maxW="container.sm">
+        <Box minH="100dvh" bg={pageBg} dir="rtl" display="flex" flexDirection="column">
+          <StudentExamBackBar onBack={() => navigate(-1)} title={examData?.title || "الامتحان"} />
+          <Container maxW="container.sm" pt={6} pb={10}>
             <Box
               p={8}
               borderRadius="2xl"
@@ -2284,8 +2289,9 @@ const ComprehensiveExam = () => {
 
     if (examStatus === "already_submitted" && !feedback) {
       return (
-        <Box minH="100vh" bg={pageBg} pt={6} pb={10} dir="rtl">
-          <Container maxW="container.sm">
+        <Box minH="100dvh" bg={pageBg} dir="rtl" display="flex" flexDirection="column">
+          <StudentExamBackBar onBack={() => navigate(-1)} title={examData?.title || "الامتحان"} />
+          <Container maxW="container.sm" pt={6} pb={10}>
             <Box
               p={8}
               borderRadius="2xl"
@@ -2369,6 +2375,7 @@ const ComprehensiveExam = () => {
           examData={examData}
           startingAttempt={startingAttempt}
           onStart={startAttempt}
+          onBack={() => navigate(-1)}
           pageBg={pageBg}
           cardBg={cardBg}
           cardBorder={cardBorder}
@@ -2580,8 +2587,9 @@ const ComprehensiveExam = () => {
           );
         }
         return (
-          <Box minH="100dvh" bg={pageBg} pt={6} pb={10} dir="rtl" px={4}>
-            <Box maxW="3xl" mx="auto">
+          <Box minH="100dvh" bg={pageBg} dir="rtl" display="flex" flexDirection="column">
+            <StudentExamBackBar onBack={() => navigate(-1)} title={examData?.title || "النتيجة"} />
+            <Box maxW="4xl" mx="auto" w="full" px={4} pt={4} pb={10}>
               <ExamResultPanel
                 submitResult={submitResult}
                 feedback={feedback}
@@ -2599,8 +2607,9 @@ const ComprehensiveExam = () => {
 
       if (questions.length === 0) {
         return (
-          <Box minH="100dvh" bg={pageBg} pt={6} pb={10} dir="rtl">
-            <Center py={12}>
+          <Box minH="100dvh" bg={pageBg} dir="rtl" display="flex" flexDirection="column">
+            <StudentExamBackBar onBack={() => navigate(-1)} title={examData?.title || "الامتحان"} />
+            <Center py={12} flex="1">
               <VStack spacing={4} px={4}>
                 {questionsReloading || (currentAttempt && !questionsLoadError) ? (
                   <>
@@ -2637,11 +2646,14 @@ const ComprehensiveExam = () => {
       return (
         <Box
           bg={studentTakingBg}
-          minH="100dvh"
+          position="fixed"
+          inset={0}
+          zIndex={1500}
           dir="rtl"
           display="flex"
           flexDirection="column"
-          style={{ fontFamily: "'Noto Sans Arabic', 'Segoe UI', sans-serif" }}
+          overflow="hidden"
+          style={{ fontFamily: "'Cairo', 'Noto Sans Arabic', sans-serif" }}
         >
           <ExamStudentSessionHeader
             examTitle={examData?.title || "امتحان المحاضرة"}
@@ -2659,10 +2671,12 @@ const ComprehensiveExam = () => {
 
           <Box
             flex="1"
-            px={{ base: 3, md: 4 }}
-            pt={{ base: 3, md: 5 }}
-            pb={{ base: lectureAllAnswered ? "168px" : "132px", md: lectureAllAnswered ? "160px" : "124px" }}
-            maxW="3xl"
+            minH={0}
+            overflowY="auto"
+            px={{ base: 3, md: 5 }}
+            pt={{ base: 2, md: 3 }}
+            pb={{ base: lectureAllAnswered ? "148px" : "112px", md: lectureAllAnswered ? "140px" : "104px" }}
+            maxW="4xl"
             w="full"
             mx="auto"
           >

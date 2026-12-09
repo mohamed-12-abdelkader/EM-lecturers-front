@@ -1013,7 +1013,7 @@ const HomePage = () => {
   );
   const studentId =
     user?.id ?? userData?.id ?? user?.student_id ?? userData?.student_id ?? null;
-  const pageBgColor = useColorModeValue("#F8FAFC", "gray.950");
+  const pageBgColor = useColorModeValue("#F1F5F9", "gray.950");
   const courseCardShadow = useColorModeValue(
     "0 8px 28px -14px rgba(26,32,44,0.18)",
     "0 12px 32px rgba(0,0,0,0.35)",
@@ -1058,17 +1058,17 @@ const HomePage = () => {
   }
 
   return (
-    <Box bg={pageBgColor} minH="calc(100vh - 80px)" pb={{ base: 28, "2xl": 10 }}>
+    <Box bg={pageBgColor} minH="calc(100vh - 80px)" pb={{ base: 28, "2xl": 12 }}>
       <StudentCourseGroupGate student={student} />
-      <VStack spacing={{ base: 4, md: 6 }} align="stretch">
+      <VStack spacing={{ base: 4, md: 5 }} align="stretch" pt={{ base: 1, md: 2 }} w="full">
         {liveBannerNotification ? (
-          <Box px={{ base: 3, md: 4 }} pt={3}>
+          <Box className="mx-auto w-full max-w-[1400px] px-3 sm:px-5 lg:px-6" pt={2}>
             <Card
               bg={liveBannerBg}
               borderWidth="1px"
               borderColor={liveBannerBorder}
               borderRadius="2xl"
-              boxShadow={liveBannerShadow}
+              boxShadow="sm"
               w="100%"
             >
               <CardBody py={3.5} px={{ base: 3, md: 4 }}>

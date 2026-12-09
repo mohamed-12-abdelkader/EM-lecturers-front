@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   FaBookOpen,
+  FaChevronDown,
   FaChevronLeft,
   FaClipboardList,
   FaFire,
@@ -8,11 +10,11 @@ import {
   FaTrophy,
 } from "react-icons/fa";
 import { MdSchedule } from "react-icons/md";
-import { hpContainer } from "../homeTheme";
+import { hpContainer, hpEyebrow, hpSectionTitle } from "../homeTheme";
 import HomeProActivateCourse from "./HomeProActivateCourse";
 
-const BLUE = "#3182CE";
-const ORANGE = "#DD6B20";
+const BLUE = "#2563EB";
+const ORANGE = "#EA580C";
 
 const ACTIONS = [
   {
@@ -65,29 +67,53 @@ function ActionCard({ item, onActivateClick }) {
   const orange = item.tone === "orange";
   const accent = featured || orange ? ORANGE : BLUE;
 
+  const body = (
+    <>
+      <span
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+          featured
+            ? "bg-white/20 text-white"
+            : orange
+              ? "bg-orange-50 text-[#EA580C] dark:bg-orange-950/40"
+              : "bg-blue-50 text-[#2563EB] dark:bg-blue-950/40"
+        }`}
+      >
+        <Icon className="text-sm" />
+      </span>
+      <div className="min-w-0 flex-1 text-right">
+        <h3
+          className={`font-cairo text-sm font-extrabold leading-snug ${
+            featured ? "text-white" : "text-slate-900 dark:text-white"
+          }`}
+        >
+          {item.label}
+        </h3>
+        <p
+          className={`mt-0.5 truncate text-[11px] ${
+            featured ? "text-orange-50/90" : "text-slate-500 dark:text-slate-400"
+          }`}
+        >
+          {item.desc}
+        </p>
+      </div>
+      <FaChevronLeft
+        className={`shrink-0 text-[10px] transition group-hover:-translate-x-0.5 ${
+          featured ? "text-white/80" : ""
+        }`}
+        style={featured ? undefined : { color: accent }}
+      />
+    </>
+  );
+
   if (featured) {
     return (
       <button
         type="button"
         onClick={onActivateClick}
-        className="group relative flex h-full min-h-[96px] w-full flex-col overflow-hidden rounded-2xl p-3 text-right text-white shadow-[0_10px_24px_-12px_rgba(221,107,32,0.5)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(221,107,32,0.55)] sm:min-h-[108px] sm:p-3.5"
-        style={{ background: `linear-gradient(135deg, ${ORANGE} 0%, #C05621 100%)` }}
+        className="group flex h-full min-h-[64px] w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right transition hover:brightness-[0.98] sm:min-h-[72px]"
+        style={{ background: `linear-gradient(135deg, ${ORANGE} 0%, #C2410C 100%)` }}
       >
-        <Icon
-          aria-hidden
-          className="pointer-events-none absolute -bottom-2 -left-1 rotate-[-18deg] text-[4rem] text-white/20 transition duration-300 group-hover:rotate-[-6deg] group-hover:scale-110"
-        />
-        <span className="relative z-[1] mb-auto flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm">
-          <Icon className="text-sm" />
-        </span>
-        <div className="relative z-[1] mt-2.5">
-          <h3 className="font-cairo text-sm font-extrabold">{item.label}</h3>
-          <p className="mt-0.5 text-[10px] leading-4 text-orange-50/90">{item.desc}</p>
-          <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-bold">
-            ابدأ الآن
-            <FaChevronLeft className="text-[8px] transition group-hover:-translate-x-0.5" />
-          </span>
-        </div>
+        {body}
       </button>
     );
   }
@@ -95,84 +121,100 @@ function ActionCard({ item, onActivateClick }) {
   return (
     <Link
       to={item.to}
-      className="group relative flex min-h-[96px] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3 text-right shadow-[0_8px_22px_-18px_rgba(15,23,42,0.35)] transition duration-300 hover:-translate-y-0.5 hover:border-transparent hover:shadow-[0_14px_28px_-16px_rgba(49,130,206,0.3)] hover:no-underline dark:border-slate-700 dark:bg-slate-900 sm:min-h-[108px] sm:p-3.5"
+      className="group flex h-full min-h-[64px] w-full items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-3 text-right shadow-[0_4px_16px_-12px_rgba(15,23,42,0.28)] transition hover:border-slate-300 hover:shadow-[0_8px_20px_-12px_rgba(15,23,42,0.3)] hover:no-underline dark:border-slate-700 dark:bg-slate-900 sm:min-h-[72px]"
     >
-      <span
-        className="absolute inset-x-0 top-0 h-[2px]"
-        style={{ background: accent }}
-        aria-hidden
-      />
-      <Icon
-        aria-hidden
-        className="pointer-events-none absolute -bottom-3 -left-2 rotate-[-16deg] text-[3.75rem] opacity-[0.07] transition duration-300 group-hover:rotate-[-6deg] group-hover:scale-110 group-hover:opacity-[0.12]"
-        style={{ color: accent }}
-      />
-
-      <span
-        className={`relative z-[1] mb-auto flex h-8 w-8 items-center justify-center rounded-xl ${
-          orange
-            ? "bg-orange-50 text-[#DD6B20] dark:bg-orange-950/40"
-            : "bg-blue-50 text-[#3182CE] dark:bg-blue-950/40"
-        }`}
-      >
-        <Icon className="text-sm" />
-      </span>
-
-      <div className="relative z-[1] mt-2.5">
-        <h3 className="font-cairo text-[13px] font-extrabold text-slate-900 dark:text-white">
-          {item.label}
-        </h3>
-        <p className="mt-0.5 text-[10px] leading-4 text-slate-500 dark:text-slate-400">{item.desc}</p>
-        <span
-          className="mt-2 inline-flex items-center gap-1 text-[10px] font-bold"
-          style={{ color: accent }}
-        >
-          ادخل
-          <FaChevronLeft className="text-[8px] transition group-hover:-translate-x-0.5" />
-        </span>
-      </div>
+      {body}
     </Link>
   );
 }
 
-export default function HomeProQuickActions({ onCourseActivated, enrolledCourseIds = [] }) {
+function ActionsGrid({ onCourseActivated, enrolledCourseIds }) {
   return (
-    <section className="hidden py-7 sm:block" dir="rtl" data-tour-id="home-quick-actions">
-      <div className={hpContainer}>
-        <div className="mb-5 flex items-end justify-between gap-3">
-          <div>
-            <span className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-[#3182CE] dark:bg-blue-950/50 dark:text-blue-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#DD6B20]" />
-              اختصارات
-            </span>
-            <h2 className="mt-2 font-cairo text-lg font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-xl">
-              ابدأ من هنا
-            </h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              وصول سريع لأهم أقسام المنصة
-            </p>
+    <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      {ACTIONS.map((item) =>
+        item.key === "activate" ? (
+          <div key={item.key} className="min-w-0 w-full">
+            <HomeProActivateCourse
+              onActivated={onCourseActivated}
+              enrolledCourseIds={enrolledCourseIds}
+              renderTrigger={(open) => (
+                <ActionCard item={item} onActivateClick={open} />
+              )}
+            />
           </div>
-          <span className="hidden rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-400 sm:inline-flex">
-            {ACTIONS.length} أدوات
-          </span>
-        </div>
+        ) : (
+          <div key={item.to} className="min-w-0 w-full">
+            <ActionCard item={item} />
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
 
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-          {ACTIONS.map((item) =>
-            item.key === "activate" ? (
-              <div key={item.key} className="col-span-2 h-full sm:col-span-1">
-                <HomeProActivateCourse
-                  onActivated={onCourseActivated}
+export default function HomeProQuickActions({ onCourseActivated, enrolledCourseIds = [] }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <section className="w-full py-1 sm:py-2" dir="rtl" data-tour-id="home-quick-actions">
+      <div className={`${hpContainer} w-full`}>
+        {/* موبايل: Collapse */}
+        <div className="sm:hidden">
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-3 text-right shadow-[0_4px_16px_-12px_rgba(15,23,42,0.2)] dark:border-slate-700 dark:bg-slate-900"
+          >
+            <div className="min-w-0">
+              <span className={hpEyebrow}>اختصارات</span>
+              <h2 className="mt-1.5 font-cairo text-base font-extrabold text-slate-900 dark:text-white">
+                ابدأ من هنا
+              </h2>
+              <p className="mt-0.5 font-cairo text-xs text-slate-500 dark:text-slate-400">
+                {open ? "اضغط للإغلاق" : "اضغط لعرض الاختصارات"}
+              </p>
+            </div>
+            <span
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition dark:bg-slate-800 dark:text-slate-300 ${
+                open ? "rotate-180" : ""
+              }`}
+            >
+              <FaChevronDown className="text-sm" />
+            </span>
+          </button>
+
+          <div
+            className={`grid transition-[grid-template-rows] duration-300 ease-out ${
+              open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+            }`}
+          >
+            <div className="overflow-hidden">
+              <div className="pt-2.5">
+                <ActionsGrid
+                  onCourseActivated={onCourseActivated}
                   enrolledCourseIds={enrolledCourseIds}
-                  renderTrigger={(open) => (
-                    <ActionCard item={item} onActivateClick={open} />
-                  )}
                 />
               </div>
-            ) : (
-              <ActionCard key={item.to} item={item} />
-            ),
-          )}
+            </div>
+          </div>
+        </div>
+
+        {/* ديسكتوب/تابلت: ظاهر دائماً */}
+        <div className="hidden sm:block">
+          <div className="mb-3 flex w-full items-end justify-between gap-3">
+            <div className="min-w-0">
+              <span className={hpEyebrow}>اختصارات</span>
+              <h2 className={`mt-2 ${hpSectionTitle}`}>ابدأ من هنا</h2>
+              <p className="mt-1 font-cairo text-sm text-slate-500 dark:text-slate-400">
+                وصول سريع لأهم أقسام المنصة
+              </p>
+            </div>
+          </div>
+          <ActionsGrid
+            onCourseActivated={onCourseActivated}
+            enrolledCourseIds={enrolledCourseIds}
+          />
         </div>
       </div>
     </section>

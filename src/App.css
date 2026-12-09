@@ -369,6 +369,12 @@ a {
   gap: 1rem;
 }
 
-iframe {
+/* Do not globally disable iframe clicks — that breaks Bunny/Drive/YouTube player controls.
+   Use a targeted class only where an embed must be non-interactive. */
+iframe.iframe-no-pointer {
   pointer-events: none;
+}
+
+iframe.secure-video-iframe {
+  pointer-events: auto;
 }
