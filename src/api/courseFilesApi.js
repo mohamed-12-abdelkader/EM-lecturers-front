@@ -282,6 +282,16 @@ export function buildCourseFileViewApiUrl(fileId) {
   return `${apiBase}/api/course-files/${fileId}/view`;
 }
 
+export function buildCourseFilePreviewMetaUrl(fileId) {
+  const apiBase = getCourseFileStreamBaseUrl().replace(/\/$/, "");
+  return `${apiBase}/api/course-files/${fileId}/preview-meta`;
+}
+
+export function buildCourseFilePreviewPageUrl(fileId, page) {
+  const apiBase = getCourseFileStreamBaseUrl().replace(/\/$/, "");
+  return `${apiBase}/api/course-files/${fileId}/preview-page/${page}`;
+}
+
 export function getCourseFileViewHeaders() {
   const headers = {
     Accept: "application/pdf,application/octet-stream",
@@ -293,6 +303,63 @@ export function getCourseFileViewHeaders() {
     getTenantSubdomain() || getAuthScopeSubdomain() || resolveLoginTenantSubdomain();
   if (tenant) headers["X-Tenant-Subdomain"] = tenant;
   return headers;
+}
+
+function getCourseFilePreviewHeaders(accept = "application/json") {
+  const headers = {
+    Accept: accept,
+    "X-Requested-With": "XMLHttpRequest",
+  };
+  const token = readAuthToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const tenant =
+    getTenantSubdomain() || getAuthScopeSubdomain() || resolveLoginTenantSubdomain();
+  if (tenant) headers["X-Tenant-Subdomain"] = tenant;
+  return headers;
+}
+
+/** بيانات معاينة الصفحات المرسومة بـ MuPDF (عربي صحيح) */
+export async function getCourseFilePreviewMeta(fileId) {
+  const response = await fetch(buildCourseFilePreviewMetaUrl(fileId), {
+    method: "GET",
+    headers: getCourseFilePreviewHeaders("application/json"),
+    credentials: "omit",
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    let payload = { message: `تعذّر تحميل معاينة الملف (${response.status})` };
+    try {
+      payload = await response.json();
+    } catch {
+      // keep default
+    }
+    const error = new Error(payload.message || payload.msg || "تعذّر تحميل معاينة الملف");
+    error.response = { status: response.status, data: payload };
+    throw error;
+  }
+  const json = await response.json();
+  const data = json?.data || json;
+  return {
+    pageCount: Number(data.pageCount || data.page_count || 0),
+    dpi: Number(data.dpi || 144),
+  };
+}
+
+/** يجلب صورة صفحة مرسومة من الـBackend كـ Blob URL */
+export async function getCourseFilePreviewPageBlobUrl(fileId, page) {
+  const response = await fetch(buildCourseFilePreviewPageUrl(fileId, page), {
+    method: "GET",
+    headers: getCourseFilePreviewHeaders("image/jpeg,image/png,image/*"),
+    credentials: "omit",
+    cache: "force-cache",
+  });
+  if (!response.ok) {
+    const error = new Error(`تعذّر تحميل الصفحة ${page}`);
+    error.response = { status: response.status };
+    throw error;
+  }
+  const blob = await response.blob();
+  return URL.createObjectURL(blob);
 }
 
 async function streamCourseFilePdfViaApi(fileId) {

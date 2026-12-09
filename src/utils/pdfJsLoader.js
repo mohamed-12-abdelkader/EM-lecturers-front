@@ -1,8 +1,9 @@
 /**
- * تحميل pdf.js مع إعدادات مناسبة للعربية:
- * - cMaps + standard fonts لمنع الحروف المقطّعة/الخاطئة
- * - تحميل الملف كاملاً عبر fetch عند وجود headers مصادقة
- *   (الـ worker لوحده أحياناً يفشل في Range requests فيضيّع الخطوط المضمّنة)
+ * تحميل pdf.js مع إعدادات مناسبة للعربية في المتصفح.
+ *
+ * ملاحظة: كثير من مذكرات PDF العربية تستخدم خطوط CID غير مضمّنة جيداً؛
+ * pdf.js قد يرسم حروفاً مقطّعة. عارض ملفات الكورس يستخدم محرك المتصفح الأصلي
+ * (انظر PdfViewer). هذا الموديول احتياطي لباقي الشاشات.
  */
 
 export const PDFJS_VERSION = "4.10.38";
@@ -28,8 +29,9 @@ function baseDocumentOptions() {
     cMapUrl: PDFJS_CMAP_URL,
     cMapPacked: true,
     standardFontDataUrl: PDFJS_STANDARD_FONT_URL,
-    // الخطوط المضمّنة أهم من استبدال النظام للعربية المتصلة
-    useSystemFonts: false,
+    // في المتصفح: السماح بخطوط النظام لـ CIDFonts غير المضمّنة (عربي متصل)
+    // false مخصّص لـ Node وغالباً يسبب حروف مبعثرة في المتصفح
+    useSystemFonts: true,
     disableFontFace: false,
     // تجنّب تحميل ناقص يفسد ToUnicode/GSUB للخطوط العربية
     disableRange: true,

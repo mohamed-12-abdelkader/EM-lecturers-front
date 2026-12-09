@@ -1,15 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Box, Button, Center, Flex, Spinner, Text, useColorModeValue } from "@chakra-ui/react";
-import { courseFilesApiError, buildCourseFileViewApiUrl, getCourseFileViewHeaders } from "../../../api/courseFilesApi";
-import { openPdfDocument } from "../../../utils/pdfJsLoader";
+import {
+  courseFilesApiError,
+  getCourseFilePreviewMeta,
+  getCourseFilePreviewPageBlobUrl,
+} from "../../../api/courseFilesApi";
 import FileScrollPanel from "./FileScrollPanel";
 import PdfViewerToolbar from "./PdfViewerToolbar";
 
-function LazyPdfPage({ pdf, pageNumber, scale, rootRef }) {
+/**
+ * صفحة واحدة مرسومة على الـBackend بـ MuPDF.
+ * pdf.js يبعثر الحروف العربية في كثير من مذكرات الخطوط غير المضمّنة؛
+ * MuPDF يرسمها كما في العارض الأصلي.
+ */
+function LazyPreviewPage({ fileId, pageNumber, scale, rootRef }) {
   const hostRef = useRef(null);
-  const canvasRef = useRef(null);
+  const objectUrlRef = useRef(null);
   const [visible, setVisible] = useState(false);
-  const [height, setHeight] = useState(800);
+  const [src, setSrc] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [height, setHeight] = useState(720);
 
   useEffect(() => {
     const node = hostRef.current;
@@ -18,147 +28,155 @@ function LazyPdfPage({ pdf, pageNumber, scale, rootRef }) {
 
     const observer = new IntersectionObserver(
       ([entry]) => setVisible(entry.isIntersecting),
-      { root, rootMargin: "600px 0px", threshold: 0.01 },
+      { root, rootMargin: "800px 0px", threshold: 0.01 },
     );
     observer.observe(node);
     return () => observer.disconnect();
   }, [rootRef]);
 
   useEffect(() => {
-    if (!visible || !pdf) return undefined;
+    if (!visible || !fileId) return undefined;
 
     let cancelled = false;
     (async () => {
-      const page = await pdf.getPage(pageNumber);
-      if (cancelled) return;
-
-      const viewport = page.getViewport({ scale });
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-
-      const ctx = canvas.getContext("2d");
-      const outputScale = window.devicePixelRatio || 1;
-      canvas.width = Math.floor(viewport.width * outputScale);
-      canvas.height = Math.floor(viewport.height * outputScale);
-      canvas.style.width = "100%";
-      canvas.style.height = "auto";
-      canvas.style.maxWidth = "100%";
-      setHeight(viewport.height);
-
-      const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null;
-      await page.render({
-        canvasContext: ctx,
-        viewport,
-        transform,
-        intent: "display",
-      }).promise;
+      try {
+        const url = await getCourseFilePreviewPageBlobUrl(fileId, pageNumber);
+        if (cancelled) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = url;
+        setSrc(url);
+        setFailed(false);
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [visible, pdf, pageNumber, scale]);
+  }, [visible, fileId, pageNumber]);
+
+  useEffect(() => {
+    return () => {
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+      }
+    };
+  }, []);
 
   return (
-    <Box ref={hostRef} mb={6} minH={`${height}px`} w="full">
-      <canvas
-        ref={canvasRef}
-        style={{ display: "block", margin: "0 auto", width: "100%", height: "auto", touchAction: "pan-y pinch-zoom" }}
-      />
+    <Box
+      ref={hostRef}
+      mb={6}
+      minH={`${Math.max(240, height * scale)}px`}
+      w="full"
+      display="flex"
+      justifyContent="center"
+    >
+      {src ? (
+        <Box
+          as="img"
+          src={src}
+          alt={`صفحة ${pageNumber}`}
+          maxW="100%"
+          h="auto"
+          style={{
+            width: `${Math.round(scale * 100)}%`,
+            maxWidth: "100%",
+            height: "auto",
+            display: "block",
+            touchAction: "pan-y pinch-zoom",
+            boxShadow: "0 1px 4px rgba(0,0,0,0.12)",
+            background: "#fff",
+          }}
+          onLoad={(event) => {
+            const natural = event.currentTarget.naturalHeight;
+            if (natural) setHeight(natural);
+          }}
+          draggable={false}
+        />
+      ) : (
+        <Center
+          w="full"
+          maxW="900px"
+          minH="320px"
+          bg="white"
+          borderRadius="md"
+          boxShadow="sm"
+        >
+          {failed ? (
+            <Text fontSize="sm" color="red.500">
+              تعذّر تحميل الصفحة {pageNumber}
+            </Text>
+          ) : (
+            <Spinner size="md" color="orange.400" />
+          )}
+        </Center>
+      )}
     </Box>
   );
 }
 
 export default function PdfViewer({ fileId, fileName, onRetry }) {
   const [reloadToken, setReloadToken] = useState(0);
-  const [pdf, setPdf] = useState(null);
   const [numPages, setNumPages] = useState(0);
   const [page, setPage] = useState(1);
   const [pageInput, setPageInput] = useState("1");
   const [scale, setScale] = useState(1);
-  const [fitScale, setFitScale] = useState(1);
-  const [parsing, setParsing] = useState(false);
-  const [parseError, setParseError] = useState(null);
+  const [fitScale] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const containerRef = useRef(null);
   const scrollRef = useRef(null);
   const pageRefs = useRef([]);
   const scrollRaf = useRef(null);
-  const pdfRef = useRef(null);
 
   const bg = useColorModeValue("gray.100", "gray.950");
   const muted = useColorModeValue("gray.500", "gray.400");
 
   useEffect(() => {
     let cancelled = false;
-    let loadingTask = null;
 
     (async () => {
       if (!fileId) {
-        setPdf(null);
+        setNumPages(0);
+        setLoading(false);
         return;
       }
 
-      setParsing(true);
-      setParseError(null);
-      setPdf(null);
+      setLoading(true);
+      setLoadError(null);
+      setNumPages(0);
 
       try {
-        loadingTask = await openPdfDocument({
-          url: `${buildCourseFileViewApiUrl(fileId)}?client=app`,
-          httpHeaders: getCourseFileViewHeaders(),
-        });
-        const doc = await loadingTask.promise;
-        if (cancelled) {
-          doc.destroy();
-          return;
+        const meta = await getCourseFilePreviewMeta(fileId);
+        if (cancelled) return;
+        if (!meta.pageCount) {
+          throw new Error("الملف لا يحتوي صفحات للعرض");
         }
-        pdfRef.current = doc;
-        setPdf(doc);
-        setNumPages(doc.numPages);
+        setNumPages(meta.pageCount);
         setPage(1);
         setPageInput("1");
+        setScale(1);
       } catch (err) {
         if (!cancelled) {
-          setParseError(courseFilesApiError(err, err?.message || "تعذّر عرض ملف PDF"));
+          setLoadError(courseFilesApiError(err, err?.message || "تعذّر عرض ملف PDF"));
         }
       } finally {
-        if (!cancelled) setParsing(false);
+        if (!cancelled) setLoading(false);
       }
     })();
 
     return () => {
       cancelled = true;
-      if (pdfRef.current) {
-        pdfRef.current.destroy();
-        pdfRef.current = null;
-      } else {
-        loadingTask?.destroy?.();
-      }
     };
   }, [fileId, reloadToken]);
-
-  const recalcFitScale = useCallback(async () => {
-    if (!pdf || !scrollRef.current) return;
-    const firstPage = await pdf.getPage(1);
-    const baseViewport = firstPage.getViewport({ scale: 1 });
-    const horizontalPadding = 32;
-    const availableWidth = Math.max(280, scrollRef.current.clientWidth - horizontalPadding);
-    const nextFit = availableWidth / baseViewport.width;
-    setFitScale(nextFit);
-    setScale(nextFit);
-  }, [pdf]);
-
-  useEffect(() => {
-    if (!pdf) return undefined;
-    recalcFitScale();
-    const node = scrollRef.current;
-    if (!node) return undefined;
-    const observer = new ResizeObserver(() => recalcFitScale());
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [pdf, recalcFitScale]);
 
   useEffect(() => {
     const onFullscreenChange = () => {
@@ -216,7 +234,7 @@ export default function PdfViewer({ fileId, fileName, onRetry }) {
         await node.requestFullscreen();
       }
     } catch {
-      // Fullscreen may be blocked by the browser
+      // Fullscreen may be blocked
     }
   }, []);
 
@@ -231,20 +249,17 @@ export default function PdfViewer({ fileId, fileName, onRetry }) {
         scrollToPage(page - 1);
       } else if (event.key === "+" || event.key === "=") {
         event.preventDefault();
-        setScale((s) => Math.min(fitScale * 2.5, s + 0.1));
+        setScale((s) => Math.min(2.5, s + 0.1));
       } else if (event.key === "-" || event.key === "_") {
         event.preventDefault();
-        setScale((s) => Math.max(fitScale * 0.5, s - 0.1));
+        setScale((s) => Math.max(0.5, s - 0.1));
       } else if (event.key === "Escape" && document.fullscreenElement) {
         document.exitFullscreen();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [fitScale, page, scrollToPage]);
-
-  const loading = parsing || (!pdf && !parseError);
-  const loadError = parseError;
+  }, [page, scrollToPage]);
 
   if (loading) {
     return (
@@ -259,7 +274,7 @@ export default function PdfViewer({ fileId, fileName, onRetry }) {
     );
   }
 
-  if (loadError || !pdf) {
+  if (loadError || !numPages) {
     return (
       <Center flex={1} minH={0} bg={bg} px={6}>
         <Flex direction="column" align="center" gap={3} textAlign="center">
@@ -272,7 +287,7 @@ export default function PdfViewer({ fileId, fileName, onRetry }) {
             borderRadius="xl"
             onClick={() => {
               onRetry?.();
-              setParseError(null);
+              setLoadError(null);
               setReloadToken((n) => n + 1);
             }}
           >
@@ -303,9 +318,9 @@ export default function PdfViewer({ fileId, fileName, onRetry }) {
         onNext={() => scrollToPage(page + 1)}
         onPageInputChange={setPageInput}
         onPageInputCommit={commitPageInput}
-        onZoomIn={() => setScale((s) => Math.min(fitScale * 2.5, s + 0.1))}
-        onZoomOut={() => setScale((s) => Math.max(fitScale * 0.5, s - 0.1))}
-        onFitWidth={() => setScale(fitScale)}
+        onZoomIn={() => setScale((s) => Math.min(2.5, s + 0.1))}
+        onZoomOut={() => setScale((s) => Math.max(0.5, s - 0.1))}
+        onFitWidth={() => setScale(1)}
         onToggleFullscreen={toggleFullscreen}
       />
 
@@ -320,12 +335,17 @@ export default function PdfViewer({ fileId, fileName, onRetry }) {
           const pageNumber = index + 1;
           return (
             <Box
-              key={`${pageNumber}-${scale}`}
+              key={`${fileId}-${pageNumber}-${reloadToken}`}
               ref={(el) => {
                 pageRefs.current[index] = el;
               }}
             >
-              <LazyPdfPage pdf={pdf} pageNumber={pageNumber} scale={scale} rootRef={scrollRef} />
+              <LazyPreviewPage
+                fileId={fileId}
+                pageNumber={pageNumber}
+                scale={scale}
+                rootRef={scrollRef}
+              />
             </Box>
           );
         })}
