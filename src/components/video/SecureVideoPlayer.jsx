@@ -189,22 +189,46 @@ function bindYouTubeCaptionGuard(player) {
 function SecureYoutubePlayer({ youtubeUrl, onPlayerReady }) {
   const youtubeId = getYouTubeVideoId(youtubeUrl);
   const playerId = useMemo(() => `secure-yt-${youtubeId}`, [youtubeId]);
+  const hostRef = useRef(null);
 
   useEffect(() => {
     if (!youtubeId) return undefined;
     const player = new Plyr(`#${playerId}`, {
       ...buildPlyrOptions(),
+      // نملأ الحاوية بدل نسبة ثابتة تضغط الفريم
+      ratio: null,
       captions: { active: false, update: false },
       youtube: {
         noCookie: true,
         iv_load_policy: 3,
         modestbranding: 1,
+        disablekb: 0,
+        fs: 1,
         ...YOUTUBE_PLYR_OPTIONS,
       },
     });
     bindYouTubeCaptionGuard(player);
+
+    // تأكيد: iframe يوتيوب بدون نقر (العنوان / اللوجو / Watch on YouTube)
+    const lockIframe = () => {
+      const root = hostRef.current;
+      if (!root) return;
+      root.querySelectorAll("iframe").forEach((frame) => {
+        frame.style.pointerEvents = "none";
+        frame.setAttribute("data-yt-locked", "1");
+        frame.classList.remove("secure-video-iframe");
+      });
+    };
+    player.on("ready", lockIframe);
+    const observer = new MutationObserver(lockIframe);
+    if (hostRef.current) {
+      observer.observe(hostRef.current, { childList: true, subtree: true });
+    }
+    lockIframe();
+
     onPlayerReady?.(player);
     return () => {
+      observer.disconnect();
       try {
         player.destroy();
       } catch {
@@ -222,8 +246,28 @@ function SecureYoutubePlayer({ youtubeUrl, onPlayerReady }) {
   }
 
   return (
-    <Box sx={PLAYER_SX}>
-      <div id={playerId} data-plyr-provider="youtube" data-plyr-embed-id={youtubeId} />
+    <Box
+      ref={hostRef}
+      w="full"
+      h="full"
+      minH={{ base: "50vh", md: "60vh" }}
+      position="relative"
+      sx={{
+        ...PLAYER_SX,
+        height: "100%",
+        ".plyr": { height: "100%", width: "100%" },
+        ".plyr__video-wrapper, .plyr__video-embed": {
+          height: "100%",
+          width: "100%",
+        },
+      }}
+    >
+      <div
+        id={playerId}
+        data-plyr-provider="youtube"
+        data-plyr-embed-id={youtubeId}
+        style={{ width: "100%", height: "100%" }}
+      />
     </Box>
   );
 }

@@ -369,8 +369,16 @@ a {
   gap: 1rem;
 }
 
-/* Do not globally disable iframe clicks — that breaks Bunny/Drive/YouTube player controls.
-   Use a targeted class only where an embed must be non-interactive. */
+/*
+  YouTube عبر Plyr: الـiframe لازم pointer-events:none عشان الضغط على
+  عنوان الفيديو / لوجو القناة / Watch on YouTube ما ينقلش برا الموقع.
+  أزرار Plyr فوق الـiframe تفضل تشتغل.
+  Bunny/Drive تحتاج نقر داخل الـiframe → class secure-video-iframe.
+*/
+iframe {
+  pointer-events: none;
+}
+
 iframe.iframe-no-pointer {
   pointer-events: none;
 }

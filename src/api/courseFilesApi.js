@@ -200,8 +200,10 @@ export async function deleteCourseFile(fileId) {
 
 function bytesLookLikePdf(bytes) {
   if (!bytes?.length) return false;
-  const magic = new TextDecoder().decode(bytes.slice(0, 5));
-  return magic.startsWith("%PDF");
+  // تجاهل BOM/مسافات في البداية — بعض البروكسيات تضيفها
+  const head = bytes.subarray(0, Math.min(bytes.length, 1024));
+  const text = new TextDecoder("latin1").decode(head);
+  return text.includes("%PDF");
 }
 
 function blobFromBytes(bytes) {
@@ -211,7 +213,10 @@ function blobFromBytes(bytes) {
       const json = JSON.parse(new TextDecoder().decode(bytes));
       if (json?.message) message = json.message;
     } catch {
-      // not JSON
+      const preview = new TextDecoder("latin1").decode(bytes.subarray(0, 80)).replace(/\s+/g, " ");
+      if (/^\s*</.test(preview)) {
+        message = "الخادم أرجع صفحة HTML بدل ملف PDF";
+      }
     }
     const error = new Error(message);
     error.response = { status: 502, data: { message } };
@@ -272,7 +277,9 @@ async function fetchCourseFilePdfFromDirectUrl(signedViewUrl) {
 
 function getCourseFileStreamBaseUrl() {
   if (useDevViteProxy()) {
-    return getResolvedApiTarget();
+    // نفس أصل الصفحة (/api عبر Vite proxy) — ضروري على *.localhost لتجنب CORS
+    // (الطلب المباشر لـ 127.0.0.1:8000 يفشل بـ "Failed to fetch")
+    return "";
   }
   return getApiOrigin() || getResolvedApiTarget() || window.location.origin;
 }
@@ -280,6 +287,20 @@ function getCourseFileStreamBaseUrl() {
 export function buildCourseFileViewApiUrl(fileId) {
   const apiBase = getCourseFileStreamBaseUrl().replace(/\/$/, "");
   return `${apiBase}/api/course-files/${fileId}/view`;
+}
+
+/**
+ * رابط عرض مباشر للـiframe (نفس الأصل + access_token).
+ * يتجنب جلب الملف كـ Blob وفحص البايتات اللي كان يفشل عبر البروكسي.
+ */
+export function buildCourseFileInlineViewUrl(fileId) {
+  const params = new URLSearchParams({ client: "app" });
+  const token = readAuthToken();
+  if (token) params.set("access_token", token);
+  const tenant =
+    getTenantSubdomain() || getAuthScopeSubdomain() || resolveLoginTenantSubdomain();
+  if (tenant) params.set("tenant", tenant);
+  return `${buildCourseFileViewApiUrl(fileId)}?${params.toString()}`;
 }
 
 export function buildCourseFilePreviewMetaUrl(fileId) {
@@ -363,37 +384,28 @@ export async function getCourseFilePreviewPageBlobUrl(fileId, page) {
 }
 
 async function streamCourseFilePdfViaApi(fileId) {
-  const url = `${buildCourseFileViewApiUrl(fileId)}?client=app`;
-
-  const response = await fetch(url, {
-    method: "GET",
-    headers: getCourseFileViewHeaders(),
-    credentials: "omit",
-    redirect: "follow",
+  // axios عبر Vite proxy — أوثق من fetch المباشر مع المصادقة والبايتات الثنائية
+  const response = await baseUrl.get(`/api/course-files/${fileId}/view`, {
+    params: { client: "app" },
+    responseType: "arraybuffer",
+    headers: {
+      Accept: "application/pdf,application/octet-stream",
+      "X-Requested-With": "XMLHttpRequest",
+    },
   });
 
-  if (!response.ok) {
-    let payload = { message: `تعذّر تحميل الملف (${response.status})` };
+  const bytes = new Uint8Array(response.data || []);
+  const contentType = String(response.headers?.["content-type"] || "");
+
+  if (contentType.includes("application/json") || !bytesLookLikePdf(bytes)) {
     try {
-      payload = await response.json();
-    } catch {
-      // keep default message
+      const json = JSON.parse(new TextDecoder().decode(bytes));
+      const error = new Error(json.message || json.msg || "تعذّر تحميل الملف");
+      error.response = { status: response.status, data: json };
+      throw error;
+    } catch (err) {
+      if (err?.response) throw err;
     }
-    const error = new Error(
-      payload.message || payload.msg || payload.error || "تعذّر تحميل الملف",
-    );
-    error.response = { status: response.status, data: payload };
-    throw error;
-  }
-
-  const contentType = String(response.headers.get("content-type") || "");
-  const bytes = new Uint8Array(await response.arrayBuffer());
-
-  if (contentType.includes("application/json")) {
-    const json = JSON.parse(new TextDecoder().decode(bytes));
-    const error = new Error(json.message || "تعذّر تحميل الملف");
-    error.response = { status: response.status, data: json };
-    throw error;
   }
 
   return blobFromBytes(bytes);
