@@ -341,46 +341,44 @@ function getCourseFilePreviewHeaders(accept = "application/json") {
 
 /** بيانات معاينة الصفحات المرسومة بـ MuPDF (عربي صحيح) */
 export async function getCourseFilePreviewMeta(fileId) {
-  const response = await fetch(buildCourseFilePreviewMetaUrl(fileId), {
-    method: "GET",
-    headers: getCourseFilePreviewHeaders("application/json"),
-    credentials: "omit",
-    cache: "no-store",
+  const { data } = await baseUrl.get(`/api/course-files/${fileId}/preview-meta`, {
+    headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
   });
-  if (!response.ok) {
-    let payload = { message: `تعذّر تحميل معاينة الملف (${response.status})` };
-    try {
-      payload = await response.json();
-    } catch {
-      // keep default
-    }
-    const error = new Error(payload.message || payload.msg || "تعذّر تحميل معاينة الملف");
-    error.response = { status: response.status, data: payload };
-    throw error;
-  }
-  const json = await response.json();
-  const data = json?.data || json;
+  const payload = data?.data || data || {};
   return {
-    pageCount: Number(data.pageCount || data.page_count || 0),
-    dpi: Number(data.dpi || 144),
+    pageCount: Number(payload.pageCount || payload.page_count || 0),
+    dpi: Number(payload.dpi || 144),
   };
 }
 
 /** يجلب صورة صفحة مرسومة من الـBackend كـ Blob URL */
 export async function getCourseFilePreviewPageBlobUrl(fileId, page) {
-  const response = await fetch(buildCourseFilePreviewPageUrl(fileId, page), {
-    method: "GET",
-    headers: getCourseFilePreviewHeaders("image/jpeg,image/png,image/*"),
-    credentials: "omit",
-    cache: "force-cache",
+  const { data } = await baseUrl.get(`/api/course-files/${fileId}/preview-page/${page}`, {
+    responseType: "blob",
+    headers: {
+      Accept: "image/jpeg,image/png,image/*",
+      "X-Requested-With": "XMLHttpRequest",
+    },
   });
-  if (!response.ok) {
+  if (!(data instanceof Blob) || data.size < 32) {
     const error = new Error(`تعذّر تحميل الصفحة ${page}`);
-    error.response = { status: response.status };
+    error.response = { status: 502 };
     throw error;
   }
-  const blob = await response.blob();
-  return URL.createObjectURL(blob);
+  // لو رجع JSON بالخطأ داخل Blob
+  if (String(data.type || "").includes("json")) {
+    const text = await data.text();
+    let message = `تعذّر تحميل الصفحة ${page}`;
+    try {
+      message = JSON.parse(text)?.message || message;
+    } catch {
+      // keep default
+    }
+    const error = new Error(message);
+    error.response = { status: 502, data: { message } };
+    throw error;
+  }
+  return URL.createObjectURL(data);
 }
 
 async function streamCourseFilePdfViaApi(fileId) {
