@@ -1,57 +1,103 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  AlertDialog,
+  AlertDialogBody,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogOverlay,
   Box,
-  Flex,
-  Text,
-  Switch,
   Button,
-  useColorModeValue,
-  useToast,
-  Icon,
-  VStack,
-  HStack,
   Code,
+  Flex,
+  HStack,
+  Icon,
+  SimpleGrid,
   Skeleton,
+  Switch,
+  Text,
   Tooltip,
-  Collapse,
+  useColorModeValue,
+  useDisclosure,
+  useToast,
+  VStack,
 } from "@chakra-ui/react";
+import { FiCopy, FiKey, FiShield, FiUserPlus, FiUsers } from "react-icons/fi";
 import {
-  FiUserPlus,
-  FiShield,
-  FiKey,
-  FiCopy,
-  FiChevronDown,
-} from "react-icons/fi";
-import {
+  apiErrorMessage,
   fetchRegistrationSettings,
   updateRegistrationSettings,
-  apiErrorMessage,
 } from "../../../../api/teacherManagedStudentsApi";
-import { getPlatformSubdomain } from "../managedStudentsUtils";
+import {
+  getPlatformSubdomain,
+  modeAllowsSelfRegistration,
+  modeIsCenter,
+  modeIsHybrid,
+} from "../managedStudentsUtils";
 
 const ACCENT = "#0056b3";
 const WARM = "#c2410c";
+const HYBRID = "#0f766e";
 
-const RegistrationSettingsCard = ({ onSettingsChange, compact = false }) => {
+const MODE_OPTIONS = [
+  {
+    value: "self_registration",
+    title: "تسجيل ذاتي واشتراك",
+    icon: FiUserPlus,
+    color: ACCENT,
+    summary: "النظام الحالي: الطالب ينشئ حسابه ويشترك في الكورسات بالكود/الدفع.",
+    details: [
+      "إنشاء حساب من صفحة التسجيل",
+      "دخول برقم الهاتف وكلمة المرور",
+      "الكورسات المدفوعة تحتاج تفعيل اشتراك",
+    ],
+  },
+  {
+    value: "teacher_registration",
+    title: "نظام السنتر (كود دخول)",
+    icon: FiShield,
+    color: WARM,
+    summary: "المدرس يضيف الطلاب، والدخول بالكود فقط، وكل الكورسات مفتوحة تلقائياً.",
+    details: [
+      "إيقاف التسجيل الذاتي",
+      "دخول الطالب برقم الدخول فقط",
+      "فتح كل كورسات المنصة تلقائياً بدون دفع",
+    ],
+  },
+  {
+    value: "hybrid",
+    title: "تسجيل ذاتي + سنتر",
+    icon: FiUsers,
+    color: HYBRID,
+    summary: "التسجيل والاشتراكات كما هي، مع أدوات إدارة السنتر والحضور بشكل منفصل.",
+    details: [
+      "الطالب يسجّل بنفسه ويدخل كالمعتاد",
+      "المدرس يدير الحضور والمجموعات",
+      "لا يُفتح المحتوى المدفوع تلقائياً",
+    ],
+  },
+];
+
+const RegistrationSettingsCard = ({ onSettingsChange }) => {
   const toast = useToast();
+  const cancelRef = React.useRef();
+  const confirmDialog = useDisclosure();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [mode, setMode] = useState("self_registration");
+  const [pendingMode, setPendingMode] = useState(null);
   const [defaultPasswordFromPhone, setDefaultPasswordFromPhone] = useState(true);
   const [savedSnapshot, setSavedSnapshot] = useState({
     mode: "self_registration",
     defaultPasswordFromPhone: true,
   });
-  const [detailsOpen, setDetailsOpen] = useState(!compact);
 
   const cardBg = useColorModeValue("white", "gray.800");
   const border = useColorModeValue("blackAlpha.100", "whiteAlpha.200");
   const textColor = useColorModeValue("gray.900", "white");
   const subColor = useColorModeValue("gray.500", "gray.400");
-  const trackBg = useColorModeValue("gray.100", "whiteAlpha.100");
   const panelBg = useColorModeValue("#f8fafc", "whiteAlpha.50");
 
-  const isTeacherMode = mode === "teacher_registration";
   const subdomain = getPlatformSubdomain();
   const isDirty = useMemo(
     () =>
@@ -92,6 +138,18 @@ const RegistrationSettingsCard = ({ onSettingsChange, compact = false }) => {
     })();
   }, [toast]);
 
+  const requestModeChange = (nextMode) => {
+    if (nextMode === mode) return;
+    setPendingMode(nextMode);
+    confirmDialog.onOpen();
+  };
+
+  const confirmModeChange = () => {
+    if (pendingMode) setMode(pendingMode);
+    setPendingMode(null);
+    confirmDialog.onClose();
+  };
+
   const handleSave = async () => {
     try {
       setSaving(true);
@@ -125,183 +183,175 @@ const RegistrationSettingsCard = ({ onSettingsChange, compact = false }) => {
     }
   };
 
+  const pendingOption = MODE_OPTIONS.find((o) => o.value === pendingMode);
+
   if (loading) {
     return (
       <Box bg={cardBg} borderRadius="2xl" borderWidth="1px" borderColor={border} p={5}>
-        <Skeleton h="56px" borderRadius="xl" mb={3} />
-        <Skeleton h="40px" borderRadius="xl" />
+        <Skeleton h="28px" w="220px" mb={4} />
+        <SimpleGrid columns={{ base: 1, md: 3 }} spacing={3}>
+          <Skeleton h="140px" borderRadius="xl" />
+          <Skeleton h="140px" borderRadius="xl" />
+          <Skeleton h="140px" borderRadius="xl" />
+        </SimpleGrid>
       </Box>
     );
   }
 
   return (
-    <Box
-      bg={cardBg}
-      borderRadius="2xl"
-      borderWidth="1px"
-      borderColor={border}
-      overflow="hidden"
-    >
-      <Flex
-        px={{ base: 4, md: 5 }}
-        py={4}
-        align="center"
-        justify="space-between"
-        gap={3}
-        borderBottomWidth={detailsOpen ? "1px" : "0"}
-        borderColor={border}
-      >
-        <Box minW={0}>
-          <Text fontSize="sm" fontWeight="800" color={textColor}>
-            طريقة تسجيل الطلاب
-          </Text>
-          <Text fontSize="xs" color={subColor} mt={0.5} noOfLines={1}>
-            {isTeacherMode
-              ? "الحسابات من عندك — الدخول برقم الطالب فقط"
-              : "الطالب ينشئ حسابه ويدخل بكلمة مرور"}
-          </Text>
-        </Box>
-        <Button
-          size="sm"
-          variant="ghost"
-          rightIcon={
-            <Icon
-              as={FiChevronDown}
-              transform={detailsOpen ? "rotate(180deg)" : undefined}
-              transition="0.2s"
-            />
-          }
-          onClick={() => setDetailsOpen((v) => !v)}
-        >
-          {detailsOpen ? "إخفاء" : "تعديل"}
-        </Button>
-      </Flex>
+    <Box bg={cardBg} borderRadius="2xl" borderWidth="1px" borderColor={border} overflow="hidden">
+      <Box px={{ base: 4, md: 5 }} py={4} borderBottomWidth="1px" borderColor={border}>
+        <Text fontSize="md" fontWeight="800" color={textColor}>
+          إعدادات تسجيل ودخول الطلاب
+        </Text>
+        <Text fontSize="sm" color={subColor} mt={1}>
+          طريقة تسجيل الطلاب في المنصة — كل وضع مستقل عن باقي المدرسين.
+        </Text>
+      </Box>
 
       <Box px={{ base: 4, md: 5 }} py={4}>
-        <Box p="4px" bg={trackBg} borderRadius="xl">
-          <SimpleToggle
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: "self_registration", label: "تسجيل ذاتي", icon: FiUserPlus },
-              { value: "teacher_registration", label: "إدارة المدرس", icon: FiShield },
-            ]}
-            accent={isTeacherMode ? WARM : ACCENT}
-          />
-        </Box>
-
-        <Collapse in={detailsOpen} animateOpacity>
-          <VStack align="stretch" spacing={3} mt={4}>
-            <Box bg={panelBg} borderRadius="xl" p={4} borderWidth="1px" borderColor={border}>
-              {isTeacherMode ? (
-                <VStack align="stretch" spacing={3}>
-                  <Text fontSize="sm" color={textColor} lineHeight="tall">
-                    يُخفى زر إنشاء الحساب. أنشئ الطلاب من هذه الصفحة وشارك رقم الدخول مع ولي الأمر.
+        <SimpleGrid columns={{ base: 1, lg: 3 }} spacing={3}>
+          {MODE_OPTIONS.map((opt) => {
+            const selected = mode === opt.value;
+            return (
+              <Box
+                key={opt.value}
+                as="button"
+                type="button"
+                textAlign="right"
+                onClick={() => requestModeChange(opt.value)}
+                borderWidth="2px"
+                borderColor={selected ? opt.color : border}
+                bg={selected ? `${opt.color}10` : panelBg}
+                borderRadius="xl"
+                p={4}
+                transition="0.15s"
+                _hover={{ borderColor: opt.color }}
+              >
+                <HStack spacing={2} mb={2}>
+                  <Icon as={opt.icon} color={opt.color} boxSize={5} />
+                  <Text fontWeight="800" fontSize="sm" color={textColor}>
+                    {opt.title}
                   </Text>
-                  {subdomain ? (
-                    <Flex align="center" justify="space-between" gap={2} flexWrap="wrap">
-                      <HStack spacing={2}>
-                        <Text fontSize="xs" color={subColor}>
-                          المنصة
-                        </Text>
-                        <Code dir="ltr" borderRadius="md" px={2}>
-                          {subdomain}
-                        </Code>
-                      </HStack>
-                      <Tooltip label="نسخ">
-                        <Button size="xs" variant="outline" leftIcon={<FiCopy />} onClick={copySubdomain}>
-                          نسخ
-                        </Button>
-                      </Tooltip>
-                    </Flex>
-                  ) : null}
+                </HStack>
+                <Text fontSize="xs" color={subColor} lineHeight="tall" mb={2}>
+                  {opt.summary}
+                </Text>
+                <VStack align="stretch" spacing={1}>
+                  {opt.details.map((line) => (
+                    <Text key={line} fontSize="xs" color={textColor}>
+                      • {line}
+                    </Text>
+                  ))}
                 </VStack>
+              </Box>
+            );
+          })}
+        </SimpleGrid>
+
+        <Box mt={4} bg={panelBg} borderRadius="xl" p={4} borderWidth="1px" borderColor={border}>
+          {modeIsCenter(mode) ? (
+            <VStack align="stretch" spacing={3}>
+              <Text fontSize="sm" color={textColor} lineHeight="tall">
+                التسجيل الذاتي متوقف. أنشئ الطلاب من هذه الصفحة وشارك رقم الدخول مع ولي الأمر.
+                الكورسات على منصتك ستُفتح تلقائياً بعد الدخول بالكود.
+              </Text>
+              {subdomain ? (
+                <Flex align="center" justify="space-between" gap={2} flexWrap="wrap">
+                  <HStack spacing={2}>
+                    <Text fontSize="xs" color={subColor}>
+                      المنصة
+                    </Text>
+                    <Code dir="ltr" borderRadius="md" px={2}>
+                      {subdomain}
+                    </Code>
+                  </HStack>
+                  <Tooltip label="نسخ">
+                    <Button size="xs" variant="outline" leftIcon={<FiCopy />} onClick={copySubdomain}>
+                      نسخ
+                    </Button>
+                  </Tooltip>
+                </Flex>
+              ) : null}
+            </VStack>
+          ) : (
+            <VStack align="stretch" spacing={3}>
+              {modeIsHybrid(mode) ? (
+                <Text fontSize="sm" color={textColor} lineHeight="tall">
+                  التسجيل الذاتي والاشتراكات تعمل كالمعتاد. يمكنك أيضاً إضافة طلاب يدوياً وإدارة
+                  الحضور والمجموعات دون فتح الكورسات المدفوعة تلقائياً.
+                </Text>
               ) : (
+                <Text fontSize="sm" color={textColor} lineHeight="tall">
+                  الطلاب ينشئون حساباتهم بأنفسهم ويشتركون في الكورسات عبر النظام الحالي.
+                </Text>
+              )}
+              {(modeAllowsSelfRegistration(mode) || !modeIsCenter(mode)) && (
                 <Flex justify="space-between" align="center" gap={3}>
-                  <HStack spacing={3} align="start">
-                    <Icon as={FiKey} color={ACCENT} mt={0.5} />
+                  <HStack spacing={2}>
+                    <Icon as={FiKey} color={subColor} />
                     <Box>
                       <Text fontSize="sm" fontWeight="700" color={textColor}>
-                        كلمة المرور = رقم الهاتف
+                        كلمة مرور افتراضية من رقم الهاتف
                       </Text>
                       <Text fontSize="xs" color={subColor}>
-                        عند الإنشاء أو إعادة التعيين
+                        عند إضافة طالب يدوياً (إن وُجد رقم هاتف)
                       </Text>
                     </Box>
                   </HStack>
                   <Switch
-                    colorScheme="blue"
                     isChecked={defaultPasswordFromPhone}
                     onChange={(e) => setDefaultPasswordFromPhone(e.target.checked)}
+                    colorScheme="blue"
                   />
                 </Flex>
               )}
-            </Box>
+            </VStack>
+          )}
+        </Box>
 
-            <Flex justify="space-between" align="center" gap={3}>
-              <Text fontSize="xs" color={isDirty ? WARM : subColor}>
-                {isDirty ? "تغييرات غير محفوظة" : "محفوظ"}
-              </Text>
-              <Button
-                size="sm"
-                bg={isTeacherMode ? WARM : ACCENT}
-                color="white"
-                _hover={{ opacity: 0.92 }}
-                onClick={handleSave}
-                isLoading={saving}
-                isDisabled={!isDirty}
-                borderRadius="lg"
-                px={5}
-              >
-                حفظ
-              </Button>
-            </Flex>
-          </VStack>
-        </Collapse>
+        <Flex mt={4} justify="flex-end">
+          <Button
+            colorScheme="blue"
+            isDisabled={!isDirty}
+            isLoading={saving}
+            onClick={handleSave}
+          >
+            حفظ الإعدادات
+          </Button>
+        </Flex>
       </Box>
+
+      <AlertDialog
+        isOpen={confirmDialog.isOpen}
+        leastDestructiveRef={cancelRef}
+        onClose={confirmDialog.onClose}
+        isCentered
+      >
+        <AlertDialogOverlay>
+          <AlertDialogContent mx={4}>
+            <AlertDialogHeader fontSize="md" fontWeight="800">
+              تأكيد تغيير طريقة التسجيل
+            </AlertDialogHeader>
+            <AlertDialogBody fontSize="sm" lineHeight="tall">
+              سيتم التحويل إلى «{pendingOption?.title || ""}».
+              {" "}
+              لن يتم حذف الطلاب أو الاشتراكات أو سجلات الحضور. قد تتغير طريقة دخول الطلاب الجدد
+              فوراً بعد الحفظ.
+            </AlertDialogBody>
+            <AlertDialogFooter gap={2}>
+              <Button ref={cancelRef} onClick={confirmDialog.onClose} variant="ghost">
+                إلغاء
+              </Button>
+              <Button colorScheme="orange" onClick={confirmModeChange}>
+                متابعة
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialogOverlay>
+      </AlertDialog>
     </Box>
   );
 };
-
-function SimpleToggle({ value, onChange, options, accent }) {
-  const textColor = useColorModeValue("gray.700", "gray.200");
-  const muted = useColorModeValue("gray.500", "gray.400");
-
-  return (
-    <Flex gap="4px">
-      {options.map((opt) => {
-        const active = value === opt.value;
-        return (
-          <Button
-            key={opt.value}
-            flex={1}
-            h="44px"
-            borderRadius="lg"
-            bg={active ? "white" : "transparent"}
-            color={active ? accent : muted}
-            boxShadow={active ? "sm" : "none"}
-            fontWeight={active ? "800" : "600"}
-            fontSize="sm"
-            leftIcon={<Icon as={opt.icon} />}
-            onClick={() => onChange(opt.value)}
-            _hover={{ bg: active ? "white" : "blackAlpha.50" }}
-            _dark={{
-              bg: active ? "gray.700" : "transparent",
-              color: active ? "white" : muted,
-              _hover: { bg: active ? "gray.700" : "whiteAlpha.100" },
-            }}
-          >
-            <Text as="span" color={active ? undefined : textColor} display={{ base: "none", sm: "inline" }}>
-              {opt.label}
-            </Text>
-            <Text as="span" display={{ base: "inline", sm: "none" }}>
-              {opt.label.split(" ")[0]}
-            </Text>
-          </Button>
-        );
-      })}
-    </Flex>
-  );
-}
 
 export default RegistrationSettingsCard;

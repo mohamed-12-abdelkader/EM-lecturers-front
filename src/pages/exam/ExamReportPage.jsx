@@ -791,14 +791,20 @@ function QuestionReportCard({ question, index, displayNumber, onZoomImage }) {
           </Box>
         )}
 
-        <Box
-          fontSize="sm"
-          lineHeight="1.9"
-          color={textColor}
-          mb={question.questionImage ? 3 : 0}
-        >
-          {renderFormattedExamText(question.questionText || "")}
-        </Box>
+        {question.questionText ? (
+          <Box
+            fontSize="sm"
+            lineHeight="1.9"
+            color={textColor}
+            mb={question.questionImage ? 3 : 0}
+          >
+            {renderFormattedExamText(question.questionText)}
+          </Box>
+        ) : question.questionImage ? (
+          <Text fontSize="sm" color={muted} mb={3}>
+            سؤال بصورة
+          </Text>
+        ) : null}
 
         {question.questionImage && (
           <Box
@@ -815,7 +821,8 @@ function QuestionReportCard({ question, index, displayNumber, onZoomImage }) {
             <Image
               src={question.questionImage}
               alt={`صورة السؤال ${displayNumber ?? index + 1}`}
-              maxH="240px"
+              maxH={{ base: "280px", md: "360px" }}
+              w="100%"
               mx="auto"
               borderRadius="lg"
               objectFit="contain"

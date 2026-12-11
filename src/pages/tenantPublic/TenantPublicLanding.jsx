@@ -192,6 +192,9 @@ export default function TenantPublicLanding({ subdomain }) {
   });
 
   const selfRegistrationEnabled = registrationSettings?.self_registration_enabled !== false;
+  const loginWithCodeOnly =
+    registrationSettings?.login_with_code_only === true ||
+    registrationSettings?.registration_mode === "teacher_registration";
 
   const payload = data?.data;
   const tenant = payload?.tenant;
@@ -431,10 +434,11 @@ export default function TenantPublicLanding({ subdomain }) {
     },
   ];
 
-  const loginHref = "/login";
-  const signupHref = selfRegistrationEnabled ? "/signup" : null;
+  const loginHref = loginWithCodeOnly ? "/code-login" : "/login";
+  const signupHref = selfRegistrationEnabled && !loginWithCodeOnly ? "/signup" : null;
   const joinHref = socialLinks.whatsapp || socialLinks.telegram || "#contact";
   const whatsappHref = socialLinks.whatsapp;
+  const hideSignup = !signupHref;
 
   const showFreeLectures = !freeLecturesLoading && freeLectures.length > 0;
   const showCourses = !coursesLoading && courses.length > 0;
@@ -485,7 +489,7 @@ export default function TenantPublicLanding({ subdomain }) {
     whatsappHref,
     contact: socialLinks,
     quickLinks: footerQuickLinks,
-    hideSignup: !selfRegistrationEnabled,
+    hideSignup,
     courseFallbackImage,
   };
 
@@ -545,8 +549,8 @@ export default function TenantPublicLanding({ subdomain }) {
         specialty={specialty}
         tenantAvatar={tenant.avatar_url}
         loginHref={loginHref}
-        signupHref={signupHref || "/signup"}
-        showSignup={selfRegistrationEnabled}
+        signupHref={signupHref || loginHref}
+        showSignup={!hideSignup}
         isDarkMode={pageIsDark}
         onToggleTheme={forcedDarkLanding ? undefined : toggleTheme}
         isMobileMenuOpen={isMobileMenuOpen}
@@ -582,14 +586,18 @@ export default function TenantPublicLanding({ subdomain }) {
           teacherName={teacherName}
           bioText={bioText}
           services={displayServices}
-          signupHref={signupHref || loginHref}
+          signupHref={signupHref}
+          loginHref={loginHref}
+          hideSignup={hideSignup}
           teacherImageUrl={teacherPortraitUrl}
         />
 
         <TenantProHowItWorks
           teacherName={teacherName}
           specialty={specialty}
-          signupHref={signupHref || loginHref}
+          signupHref={signupHref}
+          loginHref={loginHref}
+          hideSignup={hideSignup}
         />
 
         {showFreeLectures ? (
@@ -607,16 +615,17 @@ export default function TenantPublicLanding({ subdomain }) {
             loading={coursesLoading}
             fallbackImage={courseFallbackImage}
             loginHref={loginHref}
-            signupHref={signupHref || loginHref}
+            signupHref={signupHref}
+            hideSignup={hideSignup}
           />
         ) : null}
 
         <TenantProReviews testimonials={displayTestimonials} />
 
         <TenantProCta
-          signupHref={signupHref || loginHref}
+          signupHref={signupHref}
           loginHref={loginHref}
-          hideSignup={!selfRegistrationEnabled}
+          hideSignup={hideSignup}
         />
         </>
         ) : null}
@@ -629,7 +638,7 @@ export default function TenantPublicLanding({ subdomain }) {
         bioSnippet={bioSnippet + bioSuffix}
         loginHref={loginHref}
         signupHref={signupHref}
-        showSignup={selfRegistrationEnabled}
+        showSignup={!hideSignup}
         joinHref={joinHref}
         contact={socialLinks}
         quickLinks={footerQuickLinks}

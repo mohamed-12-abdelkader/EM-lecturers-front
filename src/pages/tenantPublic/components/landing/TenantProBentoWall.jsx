@@ -171,9 +171,13 @@ export default function TenantProBentoWall({
   bioText,
   services = [],
   signupHref,
+  loginHref = "/login",
+  hideSignup = false,
   teacherImageUrl,
 }) {
   const benefitItems = (services || []).slice(0, 4);
+  const ctaHref = hideSignup ? loginHref : signupHref || loginHref;
+  const ctaLabel = hideSignup ? "تسجيل الدخول برقم الطالب" : "ابدأ الآن";
 
   return (
     <section
@@ -246,14 +250,14 @@ export default function TenantProBentoWall({
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <TenantAppLink
-                  href={signupHref}
+                  href={ctaHref}
                   className="inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-bold text-white transition hover:brightness-110"
                   style={{
                     background: `linear-gradient(135deg, ${BLUE} 0%, ${BLUE_DARK} 100%)`,
                     boxShadow: `0 14px 32px -12px ${BLUE}aa`,
                   }}
                 >
-                  ابدأ الآن
+                  {ctaLabel}
                   <FaArrowLeft className="text-xs" />
                 </TenantAppLink>
                 <a

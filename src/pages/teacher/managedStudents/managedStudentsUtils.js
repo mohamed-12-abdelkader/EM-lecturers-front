@@ -12,6 +12,26 @@ export function isTeacherRegistrationMode(mode) {
   return mode === "teacher_registration";
 }
 
+export function modeIsCenter(mode) {
+  return mode === "teacher_registration";
+}
+
+export function modeIsHybrid(mode) {
+  return mode === "hybrid";
+}
+
+export function modeAllowsSelfRegistration(mode) {
+  return mode === "self_registration" || mode === "hybrid";
+}
+
+export function modeAllowsCodeOnlyLogin(mode) {
+  return mode === "teacher_registration";
+}
+
+export function modeOpensAllCourses(mode) {
+  return mode === "teacher_registration";
+}
+
 export function buildCodeOnlyLoginMessage(studentName, studentCode, subdomain) {
   const code = formatStudentCode(studentCode);
   const loginUrl = subdomain ? buildTenantAuthUrl(subdomain, "/login") : "";

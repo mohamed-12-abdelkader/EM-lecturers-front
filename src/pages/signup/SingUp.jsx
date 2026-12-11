@@ -156,10 +156,13 @@ const SignUp = () => {
   const { colorMode, toggleColorMode } = useColorMode();
   const location = useLocation();
   const redirectTo = new URLSearchParams(location.search).get("redirect");
+  const [selfRegistrationEnabled, setSelfRegistrationEnabled] = useState(true);
+  const [loginWithCodeOnly, setLoginWithCodeOnly] = useState(false);
+  const authLoginPath = loginWithCodeOnly ? "/code-login" : "/login";
   const loginPath = withTenantQuery(
     redirectTo
-      ? `/login?redirect=${encodeURIComponent(redirectTo)}`
-      : "/login",
+      ? `${authLoginPath}?redirect=${encodeURIComponent(redirectTo)}`
+      : authLoginPath,
     tenantSubdomain,
   );
   const { isOpen, onOpen, onClose } = useDisclosure();
@@ -263,7 +266,6 @@ const SignUp = () => {
   const [gradeId, setGradeId] = useState("");
   const [courseGroupId, setCourseGroupId] = useState("");
   const [requiresGroupSelection, setRequiresGroupSelection] = useState(false);
-  const [selfRegistrationEnabled, setSelfRegistrationEnabled] = useState(true);
   const [registrationBlockedMessage, setRegistrationBlockedMessage] = useState("");
   const [registrationSettingsLoaded, setRegistrationSettingsLoaded] = useState(false);
   const [singleDeviceMode, setSingleDeviceMode] = useState(false);
@@ -351,15 +353,20 @@ const SignUp = () => {
             Boolean(settings.requires_course_group_selection),
         );
         setSingleDeviceMode(isSingleDeviceLimit(settings));
-        setSelfRegistrationEnabled(settings.self_registration_enabled !== false);
+        const codeOnly =
+          settings.login_with_code_only === true ||
+          settings.registration_mode === "teacher_registration";
+        setLoginWithCodeOnly(codeOnly);
+        setSelfRegistrationEnabled(settings.self_registration_enabled !== false && !codeOnly);
         setRegistrationBlockedMessage(
           settings.message ||
-            "يتم إنشاء الحسابات بواسطة المدرس. سجّل الدخول برقم الطالب.",
+            "يتم إنشاء الحسابات بواسطة المدرس. سجّل الدخول بكود الطالب من صفحة دخول السنتر.",
         );
       })
       .catch(() => {
         setRequiresGroupSelection(false);
         setSingleDeviceMode(false);
+        setLoginWithCodeOnly(false);
         setSelfRegistrationEnabled(true);
         setRegistrationBlockedMessage("");
       })
@@ -928,7 +935,7 @@ const SignUp = () => {
                 borderRadius="xl"
                 onClick={() => navigate(loginPath)}
               >
-                الانتقال لتسجيل الدخول برقم الطالب
+                الانتقال لدخول كود السنتر
               </Button>
             </VStack>
           ) : (

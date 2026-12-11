@@ -31,8 +31,10 @@ import {
   FaUsers,
   FaPlus,
   FaFileImport,
+  FaFileExport,
   FaTrash,
   FaSync,
+  FaPrint,
 } from "react-icons/fa";
 import { FiSearch, FiChevronDown, FiSettings } from "react-icons/fi";
 import BrandLoadingScreen from "../../../components/loading/BrandLoadingScreen";
@@ -46,6 +48,8 @@ import {
   changeManagedStudentPassword,
   updateManagedStudentStatus,
   importManagedStudentsCsv,
+  exportManagedStudentsCsv,
+  regenerateManagedStudentCode,
   fetchTeacherGrades,
   apiErrorMessage,
 } from "../../../api/teacherManagedStudentsApi";
@@ -67,6 +71,7 @@ import {
   formatStudentCode,
   getManagedStudentCourseGroupId,
   isTeacherRegistrationMode,
+  modeAllowsCodeOnlyLogin,
 } from "./managedStudentsUtils";
 
 const ACCENT = "#0056b3";
@@ -122,7 +127,9 @@ const ManagedStudentsPage = () => {
     "linear-gradient(135deg, rgba(0,86,179,0.22) 0%, rgba(194,65,12,0.14) 50%, rgba(26,32,44,1) 100%)",
   );
 
-  const isCodeOnlyLogin = isTeacherRegistrationMode(registrationMode);
+  const isCodeOnlyLogin =
+    modeAllowsCodeOnlyLogin(registrationMode) ||
+    isTeacherRegistrationMode(registrationMode);
   const showInitialLoader = loading && students.length === 0 && !debouncedSearch;
 
   useEffect(() => {
@@ -557,6 +564,63 @@ const ManagedStudentsPage = () => {
                 </Button>
                 <Button
                   size="md"
+                  variant="outline"
+                  leftIcon={<Icon as={FaFileExport} />}
+                  borderRadius="xl"
+                  bg={cardBg}
+                  onClick={async () => {
+                    try {
+                      const blob = await exportManagedStudentsCsv({
+                        search: debouncedSearch || undefined,
+                        grade_id: gradeFilter || undefined,
+                        group_id: groupFilter || undefined,
+                        account_status: statusFilter || undefined,
+                      });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = `students-codes-${Date.now()}.csv`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                      toast({ title: "تم تصدير القائمة", status: "success", duration: 2500 });
+                    } catch (err) {
+                      toast({
+                        title: "فشل التصدير",
+                        description: apiErrorMessage(err),
+                        status: "error",
+                      });
+                    }
+                  }}
+                >
+                  تصدير الأكواد
+                </Button>
+                <Button
+                  size="md"
+                  variant="outline"
+                  leftIcon={<Icon as={FaPrint} />}
+                  borderRadius="xl"
+                  bg={cardBg}
+                  onClick={() => {
+                    const rows = students
+                      .map(
+                        (s) =>
+                          `<tr><td>${formatStudentCode(s.student_code)}</td><td>${s.name || ""}</td><td>${s.phone || ""}</td><td>${s.grade?.name || ""}</td></tr>`,
+                      )
+                      .join("");
+                    const win = window.open("", "_blank");
+                    if (!win) return;
+                    win.document.write(`<!doctype html><html dir="rtl"><head><title>أكواد الطلاب</title>
+                      <style>body{font-family:Tahoma,Arial,sans-serif;padding:24px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ddd;padding:8px;text-align:right}th{background:#f3f4f6}</style>
+                      </head><body><h2>أكواد دخول الطلاب</h2>
+                      <table><thead><tr><th>الكود</th><th>الاسم</th><th>الهاتف</th><th>الصف</th></tr></thead><tbody>${rows}</tbody></table>
+                      <script>window.print()</script></body></html>`);
+                    win.document.close();
+                  }}
+                >
+                  طباعة
+                </Button>
+                <Button
+                  size="md"
                   variant="ghost"
                   leftIcon={<Icon as={FaSync} />}
                   onClick={loadStudents}
@@ -778,6 +842,27 @@ const ManagedStudentsPage = () => {
                       onCopyCode={copyStudentCode}
                       onEdit={openEdit}
                       onShareLogin={handleShareLogin}
+                      onRegenerateCode={async (s) => {
+                        try {
+                          const data = await regenerateManagedStudentCode(s.id);
+                          toast({
+                            title: "تم إنشاء كود جديد",
+                            description: `الكود: ${formatStudentCode(data?.credentials?.student_code || data?.student?.student_code)}`,
+                            status: "success",
+                            duration: 5000,
+                          });
+                          setCredentials(data?.credentials || null);
+                          setCredentialsStudent(data?.student || s);
+                          credentialsDisclosure.onOpen();
+                          loadStudents();
+                        } catch (err) {
+                          toast({
+                            title: "فشل إعادة إنشاء الكود",
+                            description: apiErrorMessage(err),
+                            status: "error",
+                          });
+                        }
+                      }}
                       onResetPassword={openChangePassword}
                       onResetDevice={handleResetDevice}
                       onStatusChange={handleStatusChange}

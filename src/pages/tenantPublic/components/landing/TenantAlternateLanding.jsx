@@ -310,6 +310,7 @@ function heroDescription(model) {
 }
 
 function HeroActions({ design, model }) {
+  const isDarkHero = design.heroTone === "dark";
   return (
     <div className="flex flex-wrap items-center gap-3">
       {!model.hideSignup && model.signupHref ? (
@@ -329,6 +330,23 @@ function HeroActions({ design, model }) {
       >
         تسجيل الدخول
       </TenantAppLink>
+      {model.whatsappHref ? (
+        <a
+          href={model.whatsappHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-extrabold transition hover:brightness-105 md:text-[0.95rem]"
+          style={{
+            borderRadius: design.radius,
+            background: isDarkHero ? "rgba(37,211,102,0.14)" : "rgba(37,211,102,0.1)",
+            color: isDarkHero ? "#86EFAC" : "#15803D",
+            border: `1.5px solid ${isDarkHero ? "rgba(37,211,102,0.45)" : "rgba(22,163,74,0.35)"}`,
+          }}
+        >
+          <FaWhatsapp className="text-lg" style={{ color: "#25D366" }} />
+          واتساب
+        </a>
+      ) : null}
     </div>
   );
 }
@@ -524,8 +542,8 @@ function HeroSky({ design, model }) {
             </div>
           </div>
 
-          <div className="order-1 lg:order-2">
-            <div className="relative">
+          <div className="order-1 flex justify-center lg:order-2 lg:justify-end">
+            <div className="relative w-full max-w-[340px] sm:max-w-[380px]">
               <div
                 className="absolute -inset-x-2 -bottom-2 top-8 rounded-[2rem] opacity-80"
                 style={{ background: design.accent2 || design.fg }}
@@ -537,7 +555,7 @@ function HeroSky({ design, model }) {
                 <PortraitOrFallback
                   url={model.teacherPortraitUrl}
                   name={model.teacherName}
-                  className="aspect-[16/11] w-full object-cover object-top lg:aspect-[5/4]"
+                  className="aspect-[4/5] w-full object-cover object-top"
                   style={{ background: "#DCE6F5", color: design.muted }}
                 />
                 <div
@@ -677,7 +695,7 @@ function HeroNavy({ design, model }) {
         </div>
 
         <div className="order-1 flex justify-center md:order-2">
-          <div className="relative w-full max-w-[400px]">
+          <div className="relative w-full max-w-[340px] sm:max-w-[380px]">
             <div
               className="absolute left-1/2 top-1/2 h-[120%] w-[120%] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-50 blur-3xl"
               style={{ background: `radial-gradient(circle, ${design.accent}55, transparent 65%)` }}
@@ -696,11 +714,11 @@ function HeroNavy({ design, model }) {
                 boxShadow: `0 40px 90px -30px ${design.accent}99`,
               }}
             >
-              <div className="overflow-hidden" style={{ borderRadius: "1.45rem" }}>
+              <div className="relative overflow-hidden" style={{ borderRadius: "1.45rem" }}>
                 <PortraitOrFallback
                   url={model.teacherPortraitUrl}
                   name={model.teacherName}
-                  className="aspect-[4/5] w-full object-cover object-top sm:aspect-[5/4]"
+                  className="aspect-[4/5] w-full object-cover object-top"
                   style={{ background: design.card, color: design.muted }}
                 />
                 <div

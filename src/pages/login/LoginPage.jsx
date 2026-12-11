@@ -136,11 +136,18 @@ const LoginPage = () => {
           ...(deviceSettings || {}),
         };
         setSingleDeviceMode(isSingleDeviceLimit(settings));
-        setLoginWithCodeOnly(Boolean(registrationSettings?.login_with_code_only));
+        const codeOnly =
+          Boolean(registrationSettings?.login_with_code_only) ||
+          registrationSettings?.registration_mode === "teacher_registration";
+        setLoginWithCodeOnly(codeOnly);
         setSelfRegistrationEnabled(
-          registrationSettings?.self_registration_enabled !== false,
+          registrationSettings?.self_registration_enabled !== false && !codeOnly,
         );
         setRegistrationMessage(registrationSettings?.message || "");
+        if (codeOnly) {
+          navigate("/code-login", { replace: true });
+          return;
+        }
       } catch {
         if (!cancelled) {
           setSingleDeviceMode(false);
@@ -154,7 +161,7 @@ const LoginPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [settingsSubdomain]);
+  }, [settingsSubdomain, navigate]);
 
   const pageBg = useColorModeValue("#f8fafc", "gray.950");
   const illustrationBg = useColorModeValue("#f0f6ff", "gray.900");

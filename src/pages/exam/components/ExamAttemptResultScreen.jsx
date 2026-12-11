@@ -51,10 +51,13 @@ function StatCard({ icon, label, value, colorScheme = "blue" }) {
   );
 }
 
-function WrongQuestionCard({ question, index, onZoomImage }) {
+function WrongQuestionCard({ question, index, onZoomImage, showAsReview = false }) {
   const cardBg = useColorModeValue("white", "gray.800");
   const border = useColorModeValue("gray.200", "gray.700");
+  const imageFrameBg = useColorModeValue("gray.50", "gray.900");
   const isEssay = String(question.type || "").toUpperCase() === "ESSAY";
+  const isCorrect = question.isCorrect === true;
+  const statusScheme = question.isCorrect == null ? "red" : isCorrect ? "green" : "red";
   const yourAnswer = question.yourAnswer;
   const correctAnswers = Array.isArray(question.correctAnswers) && question.correctAnswers.length
     ? question.correctAnswers
@@ -90,18 +93,32 @@ function WrongQuestionCard({ question, index, onZoomImage }) {
       p={{ base: 4, md: 5 }}
       borderRadius="2xl"
       borderWidth="1px"
-      borderColor={border}
+      borderColor={question.isCorrect == null ? border : `${statusScheme}.200`}
+      borderRightWidth="4px"
+      borderRightColor={question.isCorrect == null ? "red.400" : `${statusScheme}.400`}
       bg={cardBg}
       boxShadow="sm"
     >
       <HStack justify="space-between" mb={3} wrap="wrap">
-        <Badge colorScheme="red" borderRadius="full" px={3}>
-          سؤال خاطئ {index + 1}
+        <Badge colorScheme={statusScheme} borderRadius="full" px={3}>
+          {showAsReview
+            ? `سؤال ${index + 1}`
+            : `سؤال خاطئ ${index + 1}`}
         </Badge>
         <HStack spacing={2}>
+          {showAsReview && question.isCorrect != null ? (
+            <Badge colorScheme={isCorrect ? "green" : "red"} borderRadius="full" px={3}>
+              {isCorrect ? "صحيح" : "خطأ"}
+            </Badge>
+          ) : null}
           {isEssay ? (
             <Badge colorScheme="purple" borderRadius="full" px={3}>
               مقالي
+            </Badge>
+          ) : null}
+          {String(question.type || "").toUpperCase() === "IMAGE" ? (
+            <Badge colorScheme="blue" borderRadius="full" px={3}>
+              صورة
             </Badge>
           ) : null}
           {question.unanswered ? (
@@ -127,12 +144,19 @@ function WrongQuestionCard({ question, index, onZoomImage }) {
           mb={4}
           cursor="pointer"
           onClick={() => onZoomImage?.(question.questionImage)}
+          borderWidth="1px"
+          borderColor={border}
+          borderRadius="xl"
+          overflow="hidden"
+          bg={imageFrameBg}
+          p={2}
         >
           <Image
             src={question.questionImage}
             alt="صورة السؤال"
-            maxH="220px"
-            borderRadius="xl"
+            maxH={{ base: "280px", md: "360px" }}
+            w="100%"
+            borderRadius="lg"
             objectFit="contain"
           />
         </Box>
@@ -374,17 +398,24 @@ export default function ExamAttemptResultScreen({
               </Box>
             )}
 
-            {result?.showAnswers !== false && result?.wrongQuestions?.length > 0 && (
+            {result?.showAnswers !== false &&
+              (result?.questions?.length > 0 || result?.wrongQuestions?.length > 0) && (
               <VStack align="stretch" spacing={4}>
                 <Heading size="sm" color={headingColor}>
-                  مراجعة الأسئلة الخاطئة ({result.wrongQuestions.length})
+                  {result?.questions?.length > 0
+                    ? `مراجعة الأسئلة (${result.questions.length})`
+                    : `مراجعة الأسئلة الخاطئة (${result.wrongQuestions.length})`}
                 </Heading>
-                {result.wrongQuestions.map((question, index) => (
+                {(result?.questions?.length > 0
+                  ? result.questions
+                  : result.wrongQuestions
+                ).map((question, index) => (
                   <WrongQuestionCard
-                    key={`${question.questionId ?? question.id ?? 'q'}-${index}`}
+                    key={`${question.questionId ?? question.id ?? "q"}-${index}`}
                     question={question}
                     index={index}
                     onZoomImage={onZoomImage}
+                    showAsReview={result?.questions?.length > 0}
                   />
                 ))}
               </VStack>

@@ -94,7 +94,7 @@ export function getAnswersVisibilityInfo(result = {}) {
     };
   }
 
-  if ((result.wrongQuestions || []).length > 0) {
+  if ((result.questions || []).length > 0 || (result.wrongQuestions || []).length > 0) {
     return {
       colorScheme: "green",
       text: "يمكنك مراجعة إجاباتك أدناه",
@@ -133,6 +133,7 @@ export function normalizeWrongQuestions(list = []) {
         questionImage: item.questionImage ?? item.image ?? null,
         type: item.type ?? null,
         unanswered: item.unanswered === true,
+        isCorrect: typeof item.isCorrect === "boolean" ? item.isCorrect : null,
         correctAnswer: uniqueCorrectLetters[0] ?? item.correctAnswer ?? item.correctChoice?.letter ?? null,
         correctAnswer2: uniqueCorrectLetters[1] ?? item.correctAnswer2 ?? null,
         correctAnswers: uniqueCorrectLetters,
@@ -213,9 +214,17 @@ function normalizeFromGetExam(data = {}) {
 }
 
 function normalizeFromSubmitResult(raw = {}) {
-  const wrongQuestions = normalizeWrongQuestions(raw.wrongQuestions);
-  const totalGrade = Number(raw.totalGrade ?? 0);
-  const maxGrade = Number(raw.maxGrade ?? 0);
+  const questionsList = Array.isArray(raw.questions) ? raw.questions : [];
+  const wrongSource =
+    Array.isArray(raw.wrongQuestions) && raw.wrongQuestions.length > 0
+      ? raw.wrongQuestions
+      : questionsList.filter((q) => q && q.isCorrect === false);
+  const wrongQuestions = normalizeWrongQuestions(wrongSource);
+  const questions = normalizeWrongQuestions(
+    questionsList.length > 0 ? questionsList : wrongSource,
+  );
+  const totalGrade = Number(raw.totalGrade ?? raw.obtainedGrade ?? 0);
+  const maxGrade = Number(raw.maxGrade ?? raw.exam?.totalGrade ?? 0);
 
   return {
     mode: "submitted",
@@ -225,14 +234,23 @@ function normalizeFromSubmitResult(raw = {}) {
     attemptId: raw.attemptId ?? null,
     totalGrade,
     maxGrade,
-    correctCount: raw.correctCount ?? Math.max(0, (maxGrade || wrongQuestions.length) - wrongQuestions.length),
-    wrongCount: raw.wrongCount ?? wrongQuestions.length,
+    correctCount:
+      raw.correctCount ??
+      (questionsList.length
+        ? questionsList.filter((q) => q?.isCorrect === true).length
+        : Math.max(0, (maxGrade || wrongQuestions.length) - wrongQuestions.length)),
+    wrongCount:
+      raw.wrongCount ??
+      (questionsList.length
+        ? questionsList.filter((q) => q?.isCorrect === false).length
+        : wrongQuestions.length),
     submittedAt: raw.submittedAt ?? new Date().toISOString(),
     timedOut: Boolean(raw.timedOut ?? raw.timed_out),
     showAnswers: raw.showAnswers ?? true,
     releaseReason: raw.releaseReason ?? null,
     answersVisibleAt: raw.answersVisibleAt ?? null,
     wrongQuestions,
+    questions,
   };
 }
 
@@ -275,7 +293,7 @@ function localizeAttemptReportMessage(raw, payload = {}) {
   return text;
 }
 
-/** GET /api/exams/:id/attempt-report */
+/** GET /api/exams/:id/attempt-report — يدعم wrongQuestions أو questions[] مع questionImage */
 export function normalizeAttemptReport(raw = {}) {
   const payload =
     raw?.data && raw.exam == null && raw.attempt == null ? raw.data : raw;
@@ -283,13 +301,42 @@ export function normalizeAttemptReport(raw = {}) {
 
   const exam = payload.exam || {};
   const attempt = payload.attempt || {};
-  const showAnswers = payload.showAnswers === true;
-  const wrongQuestions = showAnswers
-    ? normalizeWrongQuestions(payload.wrongQuestions)
+  const questionsList = Array.isArray(payload.questions) ? payload.questions : [];
+  const wrongSource =
+    Array.isArray(payload.wrongQuestions) && payload.wrongQuestions.length > 0
+      ? payload.wrongQuestions
+      : questionsList.filter((q) => q && q.isCorrect === false);
+
+  const hasAnswerDetails =
+    wrongSource.length > 0 ||
+    questionsList.length > 0 ||
+    payload.showAnswers === true;
+
+  const showAnswers = payload.showAnswers === false ? false : hasAnswerDetails;
+
+  const wrongQuestions = showAnswers ? normalizeWrongQuestions(wrongSource) : [];
+  const questions = showAnswers
+    ? normalizeWrongQuestions(questionsList.length > 0 ? questionsList : wrongSource)
     : [];
 
-  const totalGrade = Number(attempt.totalGrade ?? payload.totalGrade ?? 0);
-  const maxGrade = Number(attempt.maxGrade ?? payload.maxGrade ?? 0);
+  // obtainedGrade = الدرجة المحصّلة؛ totalGrade على attempt قد يكون الدرجة العظمى في بعض الـ APIs
+  const hasObtained = attempt.obtainedGrade != null || payload.obtainedGrade != null;
+  const totalGrade = Number(
+    hasObtained
+      ? (attempt.obtainedGrade ?? payload.obtainedGrade)
+      : (attempt.score ?? payload.totalGrade ?? attempt.totalGrade ?? 0),
+  );
+  const maxGrade = Number(
+    attempt.maxGrade ??
+      exam.totalGrade ??
+      exam.total_grade ??
+      payload.maxGrade ??
+      (hasObtained ? attempt.totalGrade : 0) ??
+      0,
+  );
+
+  const correctFromList = questionsList.filter((q) => q?.isCorrect === true).length;
+  const wrongFromList = questionsList.filter((q) => q?.isCorrect === false).length;
 
   return {
     mode: showAnswers ? "report" : "blocked",
@@ -300,8 +347,14 @@ export function normalizeAttemptReport(raw = {}) {
     attemptNumber: attempt.attemptNumber ?? null,
     totalGrade,
     maxGrade,
-    correctCount: attempt.correctCount ?? payload.correctCount ?? totalGrade,
-    wrongCount: attempt.wrongCount ?? payload.wrongCount ?? wrongQuestions.length,
+    correctCount:
+      attempt.correctCount ??
+      payload.correctCount ??
+      (questionsList.length ? correctFromList : totalGrade),
+    wrongCount:
+      attempt.wrongCount ??
+      payload.wrongCount ??
+      (questionsList.length ? wrongFromList : wrongQuestions.length),
     startedAt: attempt.startedAt ?? null,
     submittedAt: attempt.submittedAt ?? null,
     showAnswers,
@@ -313,5 +366,6 @@ export function normalizeAttemptReport(raw = {}) {
     examTitle: exam.title ?? null,
     courseId: exam.courseId ?? exam.course_id ?? payload.courseId ?? payload.course_id ?? null,
     wrongQuestions,
+    questions,
   };
 }

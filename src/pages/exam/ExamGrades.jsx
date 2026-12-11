@@ -858,14 +858,25 @@ function ExamReportBody({ report, formatDateTime, textColor, muted, borderColor,
           >
             <HStack justify="space-between" mb={2} align="flex-start">
               <Text fontWeight="bold" color={textColor} flex={1}>
-                {i + 1}. {q.questionText}
+                {i + 1}. {q.questionText || (q.questionImage ? "سؤال بصورة" : "—")}
               </Text>
               <Badge colorScheme={q.isCorrect ? "green" : "red"} borderRadius="full">
                 {q.isCorrect ? "صحيح" : "خطأ"}
               </Badge>
             </HStack>
             {q.questionImage ? (
-              <Box as="img" src={q.questionImage} alt="" maxW="220px" borderRadius="lg" mb={3} />
+              <Box
+                as="img"
+                src={q.questionImage}
+                alt="صورة السؤال"
+                maxW="100%"
+                maxH="320px"
+                objectFit="contain"
+                borderRadius="lg"
+                mb={3}
+                borderWidth="1px"
+                borderColor={borderColor}
+              />
             ) : null}
             <VStack align="stretch" spacing={2} fontSize="sm">
               <Flex justify="space-between" gap={3} p={2.5} borderRadius="lg" bg={answerBg}>

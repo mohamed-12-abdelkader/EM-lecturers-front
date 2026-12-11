@@ -96,7 +96,15 @@ function StepCard({ step, index }) {
   );
 }
 
-export default function TenantProHowItWorks({ teacherName, specialty, signupHref }) {
+export default function TenantProHowItWorks({
+  teacherName,
+  specialty,
+  signupHref,
+  loginHref = "/login",
+  hideSignup = false,
+}) {
+  const ctaHref = hideSignup ? loginHref : signupHref || loginHref;
+  const ctaLabel = hideSignup ? "تسجيل الدخول برقم الطالب" : "ابدأ رحلتك الآن";
   const subtitle = specialty
     ? `ثلاث خطوات واضحة توصلك لنتيجة أفضل في ${specialty} مع ${teacherName}.`
     : `ثلاث خطوات واضحة توصلك لنتيجة أفضل مع ${teacherName}.`;
@@ -131,12 +139,12 @@ export default function TenantProHowItWorks({ teacherName, specialty, signupHref
         <Reveal variant="springPop" delay={0.2} className="mt-10 flex justify-center md:mt-12">
           <ShimmerCTA>
             <TenantAppLink
-              href={signupHref}
+              href={ctaHref}
               className={`w-full max-w-sm sm:w-auto ${tlBtnPrimary}`}
             >
               <span className="inline-flex items-center gap-2">
                 <FaRocket className="text-xs opacity-95" aria-hidden />
-                ابدأ رحلتك الآن
+                {ctaLabel}
               </span>
             </TenantAppLink>
           </ShimmerCTA>

@@ -34,6 +34,8 @@ import {
   VStack,
   Wrap,
   WrapItem,
+  Progress,
+  Circle,
 } from "@chakra-ui/react";
 import {
   FaCalendarAlt,
@@ -46,6 +48,7 @@ import {
   FaTimes,
   FaUserCheck,
   FaUserInjured,
+  FaUsers,
 } from "react-icons/fa";
 import { FiSearch } from "react-icons/fi";
 import { Html5Qrcode } from "html5-qrcode";
@@ -70,7 +73,6 @@ import {
 import {
   DesktopOnly,
   EmptyState,
-  KpiCard,
   ListCard,
   LoadingBlock,
   MobileOnly,
@@ -106,10 +108,20 @@ const STATUS_BTNS = {
   excused: { icon: FaUserInjured, label: "ع", title: "بعذر", active: "purple.500", soft: "purple.50" },
 };
 
+function initials(name) {
+  const parts = String(name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!parts.length) return "؟";
+  if (parts.length === 1) return parts[0].slice(0, 1);
+  return `${parts[0].slice(0, 1)}${parts[1].slice(0, 1)}`;
+}
+
 function StatusPicker({ value, onChange, size = "md" }) {
   const idleBg = useColorModeValue("gray.100", "whiteAlpha.100");
   const idleColor = useColorModeValue("gray.600", "gray.300");
-  const btnSize = size === "sm" ? "32px" : "36px";
+  const btnSize = size === "sm" ? "34px" : "38px";
 
   return (
     <HStack spacing={1.5} flexShrink={0}>
@@ -125,14 +137,16 @@ function StatusPicker({ value, onChange, size = "md" }) {
             minW={btnSize}
             h={btnSize}
             px={0}
-            borderRadius="lg"
+            borderRadius="xl"
             fontWeight="black"
             fontSize="xs"
             borderWidth="1.5px"
             borderColor={active ? cfg.active : "transparent"}
             bg={active ? cfg.active : idleBg}
             color={active ? "white" : idleColor}
-            _hover={{ bg: active ? cfg.active : cfg.soft, transform: "scale(1.05)" }}
+            boxShadow={active ? "sm" : "none"}
+            transition="all 0.15s ease"
+            _hover={{ bg: active ? cfg.active : cfg.soft, transform: "translateY(-1px)" }}
             onClick={() => onChange(key)}
           >
             {cfg.label}
@@ -143,44 +157,90 @@ function StatusPicker({ value, onChange, size = "md" }) {
   );
 }
 
-function StudentRow({ student, index, status, isDirty, onChange }) {
-  const meta = ATTENDANCE_LABELS[status] || ATTENDANCE_LABELS.absent;
-  const muted = useColorModeValue("gray.500", "gray.400");
-  const accent = `${meta.scheme}.400`;
+function SummaryStat({ label, value, scheme, icon, total }) {
+  const bg = useColorModeValue(`${scheme}.50`, "whiteAlpha.100");
+  const border = useColorModeValue(`${scheme}.100`, "whiteAlpha.200");
+  const valueColor = useColorModeValue("gray.900", "white");
+  const trackBg = useColorModeValue("blackAlpha.100", "whiteAlpha.200");
+  const pct = total > 0 ? Math.round((Number(value) / total) * 100) : 0;
 
   return (
-    <ListCard p={3}>
-      <Box h="2px" bg={accent} borderTopRadius="2xl" mx={-3} mt={-3} mb={2.5} />
-      <Flex align="center" gap={3}>
+    <Box
+      p={{ base: 3, md: 3.5 }}
+      borderRadius="2xl"
+      bg={bg}
+      borderWidth="1px"
+      borderColor={border}
+      minW={0}
+    >
+      <Flex justify="space-between" align="flex-start" mb={2} gap={2}>
+        <Box minW={0}>
+          <Text fontSize="10px" fontWeight="bold" color={`${scheme}.600`} mb={0.5}>
+            {label}
+          </Text>
+          <Text fontSize={{ base: "xl", md: "2xl" }} fontWeight="black" color={valueColor} lineHeight="1">
+            {value}
+          </Text>
+        </Box>
         <Flex
           w={8}
           h={8}
           borderRadius="lg"
-          bg={`${meta.scheme}.50`}
-          color={`${meta.scheme}.600`}
+          bg="white"
+          _dark={{ bg: "blackAlpha.400" }}
           align="center"
           justify="center"
-          fontWeight="black"
-          fontSize="xs"
           flexShrink={0}
         >
-          {index + 1}
+          <Icon as={icon} color={`${scheme}.500`} boxSize={3.5} />
         </Flex>
+      </Flex>
+      <Progress
+        value={pct}
+        size="xs"
+        borderRadius="full"
+        colorScheme={scheme}
+        bg={trackBg}
+      />
+      <Text fontSize="10px" color="gray.500" mt={1.5} fontWeight="semibold">
+        {pct}% من المجموعة
+      </Text>
+    </Box>
+  );
+}
+
+function StudentRow({ student, index, status, isDirty, onChange }) {
+  const meta = ATTENDANCE_LABELS[status] || ATTENDANCE_LABELS.absent;
+  const muted = useColorModeValue("gray.500", "gray.400");
+  const avatarBg = useColorModeValue(`${meta.scheme}.100`, "whiteAlpha.200");
+  const name = studentName(student);
+
+  return (
+    <ListCard p={3.5}>
+      <Flex align="center" gap={3}>
+        <Circle size="40px" bg={avatarBg} color={`${meta.scheme}.700`} fontWeight="black" fontSize="xs" flexShrink={0}>
+          {initials(name)}
+        </Circle>
         <Box flex={1} minW={0}>
+          <HStack spacing={2} mb={0.5}>
+            <Text fontSize="10px" color={muted} fontWeight="bold">
+              #{index + 1}
+            </Text>
+            {isDirty ? (
+              <Badge colorScheme="orange" borderRadius="full" fontSize="9px">
+                معدّل
+              </Badge>
+            ) : (
+              <StatusBadge scheme={meta.scheme}>{meta.label}</StatusBadge>
+            )}
+          </HStack>
           <Text fontWeight="bold" fontSize="sm" noOfLines={1}>
-            {studentName(student)}
+            {name}
           </Text>
           <Text fontSize="10px" fontFamily="mono" color={muted}>
             {studentCode(student)}
           </Text>
         </Box>
-        {isDirty ? (
-          <Badge colorScheme="orange" borderRadius="full" fontSize="9px" flexShrink={0}>
-            جديد
-          </Badge>
-        ) : (
-          <StatusBadge scheme={meta.scheme}>{meta.label}</StatusBadge>
-        )}
         <StatusPicker value={status} onChange={(v) => onChange(student.id, v)} size="sm" />
       </Flex>
     </ListCard>
@@ -213,6 +273,11 @@ export default function AttendancePage() {
   const tableHeadBg = useColorModeValue("gray.50", "whiteAlpha.50");
   const searchBg = useColorModeValue("gray.50", "whiteAlpha.50");
   const chipIdle = useColorModeValue("gray.100", "whiteAlpha.100");
+  const sessionBg = useColorModeValue("blue.50", "whiteAlpha.100");
+  const scannerFrame = useColorModeValue("gray.900", "black");
+  const rowHover = useColorModeValue("gray.50", "whiteAlpha.50");
+  const dirtyRowBg = useColorModeValue("orange.50", "orange.900");
+  const dirtyBannerBg = useColorModeValue("orange.50", "orange.900");
 
   const selectedGroup = groups.find((g) => String(g.id) === String(groupId));
 
@@ -263,12 +328,25 @@ export default function AttendancePage() {
     return acc;
   }, [bulkMap]);
 
+  const totalStudents = groupStudents.length;
+  const attendanceRate =
+    totalStudents > 0 ? Math.round((draftCounts.present / totalStudents) * 100) : 0;
+
   const isDirty = useMemo(() => {
     const ids = new Set([...Object.keys(bulkMap), ...Object.keys(baselineMap)]);
     for (const id of ids) {
       if ((bulkMap[id] || "absent") !== (baselineMap[id] || "absent")) return true;
     }
     return false;
+  }, [bulkMap, baselineMap]);
+
+  const dirtyCount = useMemo(() => {
+    let n = 0;
+    const ids = new Set([...Object.keys(bulkMap), ...Object.keys(baselineMap)]);
+    for (const id of ids) {
+      if ((bulkMap[id] || "absent") !== (baselineMap[id] || "absent")) n += 1;
+    }
+    return n;
   }, [bulkMap, baselineMap]);
 
   const filteredStudents = useMemo(() => {
@@ -435,25 +513,92 @@ export default function AttendancePage() {
   };
 
   const filterChips = [
-    { key: "all", label: "الكل" },
-    { key: "dirty", label: "غير محفوظ" },
-    ...STATUS_KEYS.map((k) => ({ key: k, label: ATTENDANCE_LABELS[k].label })),
+    { key: "all", label: "الكل", count: totalStudents },
+    { key: "dirty", label: "غير محفوظ", count: dirtyCount },
+    ...STATUS_KEYS.map((k) => ({
+      key: k,
+      label: ATTENDANCE_LABELS[k].label,
+      count: draftCounts[k],
+    })),
   ];
 
   return (
-    <Box pb={{ base: groupId ? "100px" : 4, md: groupId && isDirty ? "88px" : 4 }}>
+    <Box pb={{ base: groupId ? "108px" : 4, md: groupId && isDirty ? "96px" : 4 }}>
       <PageHeader
         title="تسجيل الحضور"
-        description="اختر المجموعة والتاريخ، ثم علّم حالة كل طالب أو امسح QR"
+        description="جلسة سريعة: اختر المجموعة، امسح QR أو علّم يدوياً، ثم احفظ"
+        actions={
+          groupId ? (
+            <PrimaryButton
+              leftIcon={<FaQrcode />}
+              onClick={openQrModal}
+              bg={BRAND_ORANGE}
+              _hover={{ bg: "#C05621" }}
+              display={{ base: "none", md: "inline-flex" }}
+            >
+              مسح QR
+            </PrimaryButton>
+          ) : null
+        }
       />
 
-      {/* Setup panel */}
+      {/* Session setup */}
       <Surface p={0} overflow="hidden" mb={5}>
-        <Box h="3px" bgGradient="linear(to-l, blue.500, orange.500)" />
+        <Box
+          px={{ base: 4, md: 5 }}
+          py={3.5}
+          bg={sessionBg}
+          borderBottomWidth="1px"
+          borderColor={stickyBorder}
+        >
+          <HStack spacing={2} justify="space-between" flexWrap="wrap">
+            <HStack spacing={2}>
+              <Flex
+                w={9}
+                h={9}
+                borderRadius="xl"
+                bg="white"
+                _dark={{ bg: "gray.800" }}
+                align="center"
+                justify="center"
+                borderWidth="1px"
+                borderColor={stickyBorder}
+              >
+                <Icon as={FaUserCheck} color={ACCENT} boxSize={4} />
+              </Flex>
+              <Box>
+                <Text fontWeight="black" fontSize="sm" color={titleColor}>
+                  جلسة الحضور
+                </Text>
+                <Text fontSize="xs" color={muted}>
+                  {selectedGroup
+                    ? `${field(selectedGroup, "name")} · ${formatDate(date)}`
+                    : "حدّد المجموعة والتاريخ للبدء"}
+                </Text>
+              </Box>
+            </HStack>
+            {selectedGroup ? (
+              <HStack spacing={2}>
+                <Badge colorScheme="blue" borderRadius="full" px={2.5}>
+                  <HStack spacing={1}>
+                    <Icon as={FaUsers} boxSize={2.5} />
+                    <Text>{totalStudents} طالب</Text>
+                  </HStack>
+                </Badge>
+                {isDirty ? (
+                  <Badge colorScheme="orange" borderRadius="full" px={2.5}>
+                    {dirtyCount} تعديل
+                  </Badge>
+                ) : null}
+              </HStack>
+            ) : null}
+          </HStack>
+        </Box>
+
         <Box p={{ base: 4, md: 5 }}>
           <SimpleGrid columns={{ base: 1, md: 2 }} spacing={4} mb={4}>
             <FormControl isRequired>
-              <FormLabel fontSize="sm" fontWeight="semibold">
+              <FormLabel fontSize="xs" fontWeight="bold" color={muted} mb={1.5}>
                 المجموعة
               </FormLabel>
               <Select
@@ -467,6 +612,7 @@ export default function AttendancePage() {
                 }}
                 borderRadius="xl"
                 size="md"
+                bg={searchBg}
               >
                 {groups.map((g) => (
                   <option key={g.id} value={g.id}>
@@ -476,7 +622,7 @@ export default function AttendancePage() {
               </Select>
             </FormControl>
             <FormControl isRequired>
-              <FormLabel fontSize="sm" fontWeight="semibold">
+              <FormLabel fontSize="xs" fontWeight="bold" color={muted} mb={1.5}>
                 تاريخ الحصة
               </FormLabel>
               <Input
@@ -485,89 +631,126 @@ export default function AttendancePage() {
                 onChange={(e) => setDate(e.target.value)}
                 borderRadius="xl"
                 size="md"
+                bg={searchBg}
               />
             </FormControl>
           </SimpleGrid>
 
-          {selectedGroup ? (
-            <HStack spacing={2} mb={4} flexWrap="wrap">
-              <Icon as={FaLayerGroup} color={ACCENT} />
-              <Text fontWeight="bold" color={titleColor}>
-                {field(selectedGroup, "name")}
-              </Text>
-              <Text fontSize="sm" color={muted}>
-                · {formatDate(date)}
-              </Text>
-            </HStack>
-          ) : null}
-
-          <PrimaryButton
-            leftIcon={<FaQrcode />}
-            onClick={openQrModal}
-            isDisabled={!groupId}
-            w="full"
-            h="48px"
-            bg={BRAND_ORANGE}
-            _hover={{ bg: "#C05621" }}
-            fontWeight="bold"
-          >
-            مسح QR — فتح الكاميرا
-          </PrimaryButton>
+          <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3}>
+            <Button
+              leftIcon={<FaQrcode />}
+              onClick={openQrModal}
+              isDisabled={!groupId}
+              h="52px"
+              borderRadius="2xl"
+              bg={BRAND_ORANGE}
+              color="white"
+              fontWeight="black"
+              _hover={{ bg: "#C05621" }}
+              _disabled={{ opacity: 0.5, cursor: "not-allowed" }}
+            >
+              مسح QR بالكاميرا
+            </Button>
+            <Button
+              leftIcon={<FaCheckDouble />}
+              onClick={() => markAll("present")}
+              isDisabled={!groupId || !totalStudents}
+              h="52px"
+              borderRadius="2xl"
+              variant="outline"
+              borderColor={stickyBorder}
+              fontWeight="bold"
+            >
+              تعليم الكل حاضر
+            </Button>
+          </SimpleGrid>
         </Box>
       </Surface>
 
       {groupId ? (
-        <SimpleGrid columns={{ base: 2, md: 4 }} spacing={{ base: 2, md: 3 }} mb={5}>
-          <KpiCard label="حاضر" value={draftCounts.present} icon={FaUserCheck} color="green" />
-          <KpiCard label="غائب" value={draftCounts.absent} icon={FaTimes} color="red" />
-          <KpiCard label="متأخر" value={draftCounts.late} icon={FaClock} color="orange" />
-          <KpiCard label="بعذر" value={draftCounts.excused} icon={FaUserInjured} color="purple" />
-        </SimpleGrid>
+        <Box mb={5}>
+          <Flex justify="space-between" align="center" mb={3} gap={2}>
+            <Text fontWeight="black" fontSize="sm" color={titleColor}>
+              ملخص الجلسة
+            </Text>
+            <HStack spacing={2}>
+              <Text fontSize="xs" color={muted}>
+                نسبة الحضور
+              </Text>
+              <Badge
+                colorScheme={attendanceRate >= 70 ? "green" : attendanceRate >= 40 ? "orange" : "red"}
+                borderRadius="full"
+                px={2.5}
+              >
+                {attendanceRate}%
+              </Badge>
+            </HStack>
+          </Flex>
+          <SimpleGrid columns={{ base: 2, md: 4 }} spacing={3}>
+            <SummaryStat
+              label="حاضر"
+              value={draftCounts.present}
+              scheme="green"
+              icon={FaUserCheck}
+              total={totalStudents}
+            />
+            <SummaryStat
+              label="غائب"
+              value={draftCounts.absent}
+              scheme="red"
+              icon={FaTimes}
+              total={totalStudents}
+            />
+            <SummaryStat
+              label="متأخر"
+              value={draftCounts.late}
+              scheme="orange"
+              icon={FaClock}
+              total={totalStudents}
+            />
+            <SummaryStat
+              label="بعذر"
+              value={draftCounts.excused}
+              scheme="purple"
+              icon={FaUserInjured}
+              total={totalStudents}
+            />
+          </SimpleGrid>
+        </Box>
       ) : null}
 
       <Surface>
         {!groupId ? (
           <EmptyState
-            icon={FaUserCheck}
-            title="اختر مجموعة للبدء"
-            description="حدّد المجموعة والتاريخ من الأعلى"
+            icon={FaLayerGroup}
+            title="ابدأ باختيار مجموعة"
+            description="اختر المجموعة وتاريخ الحصة من الأعلى، ثم سجّل الحضور يدوياً أو بمسح QR"
           />
         ) : loadingStudents ? (
-          <LoadingBlock label="جاري تحميل الطلاب..." />
+          <LoadingBlock label="جاري تحميل قائمة الطلاب..." />
         ) : groupStudents.length === 0 ? (
-          <EmptyState title="لا يوجد طلاب في هذه المجموعة" />
+          <EmptyState
+            icon={FaUsers}
+            title="لا يوجد طلاب في هذه المجموعة"
+            description="أضف طلاباً للمجموعة أولاً ثم عد لتسجيل الحضور"
+          />
         ) : (
           <VStack align="stretch" spacing={4}>
-            {/* Toolbar */}
             <Flex
               direction={{ base: "column", lg: "row" }}
               gap={3}
               align={{ base: "stretch", lg: "center" }}
               justify="space-between"
             >
-              <InputGroup maxW={{ lg: "320px" }}>
-                <InputLeftElement pointerEvents="none">
-                  <FiSearch color="gray" />
-                </InputLeftElement>
-                <Input
-                  placeholder="بحث بالاسم أو الكود..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  borderRadius="xl"
-                  bg={searchBg}
-                  size="sm"
-                />
-              </InputGroup>
+              <Box>
+                <Text fontWeight="black" color={titleColor}>
+                  قائمة الطلاب
+                </Text>
+                <Text fontSize="xs" color={muted} mt={0.5}>
+                  ح = حاضر · غ = غائب · ت = متأخر · ع = بعذر
+                </Text>
+              </Box>
               <HStack spacing={2} flexWrap="wrap">
-                <Button
-                  size="sm"
-                  leftIcon={<FaQrcode />}
-                  colorScheme="orange"
-                  borderRadius="xl"
-                  onClick={openQrModal}
-                >
-                  مسح QR
-                </Button>
                 <Button
                   size="sm"
                   leftIcon={<FaCheckDouble />}
@@ -591,180 +774,275 @@ export default function AttendancePage() {
               </HStack>
             </Flex>
 
-              {/* Filter chips */}
-              <Wrap spacing={2}>
-                {filterChips.map((chip) => {
-                  const active = statusFilter === chip.key;
-                  return (
-                    <WrapItem key={chip.key}>
-                      <Button
-                        size="xs"
+            <InputGroup maxW={{ lg: "360px" }}>
+              <InputLeftElement pointerEvents="none">
+                <FiSearch color="gray" />
+              </InputLeftElement>
+              <Input
+                placeholder="بحث بالاسم أو الكود..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                borderRadius="xl"
+                bg={searchBg}
+                size="md"
+              />
+            </InputGroup>
+
+            <Wrap spacing={2}>
+              {filterChips.map((chip) => {
+                const active = statusFilter === chip.key;
+                return (
+                  <WrapItem key={chip.key}>
+                    <Button
+                      size="sm"
+                      borderRadius="full"
+                      px={3.5}
+                      h="32px"
+                      fontWeight="semibold"
+                      bg={active ? ACCENT : chipIdle}
+                      color={active ? "white" : muted}
+                      onClick={() => setStatusFilter(chip.key)}
+                      _hover={{ opacity: 0.92 }}
+                    >
+                      {chip.label}
+                      <Badge
+                        ml={2}
                         borderRadius="full"
-                        px={3}
-                        h="28px"
-                        fontWeight="semibold"
-                        bg={active ? ACCENT : chipIdle}
-                        color={active ? "white" : muted}
-                        onClick={() => setStatusFilter(chip.key)}
+                        bg={active ? "whiteAlpha.300" : "blackAlpha.100"}
+                        color={active ? "white" : "gray.600"}
+                        fontSize="10px"
                       >
-                        {chip.label}
-                      </Button>
-                    </WrapItem>
-                  );
-                })}
-              </Wrap>
+                        {chip.count}
+                      </Badge>
+                    </Button>
+                  </WrapItem>
+                );
+              })}
+            </Wrap>
 
-              <Text fontSize="xs" color={muted}>
-                اضغط ح · غ · ت · ع لتغيير الحالة — ثم احفظ من الأسفل
-                {isDirty ? (
-                  <Text as="span" color="orange.500" fontWeight="bold">
-                    {" "}
-                    · لديك تعديلات غير محفوظة
-                  </Text>
-                ) : null}
-              </Text>
+            {isDirty ? (
+              <Flex
+                align="center"
+                gap={2}
+                px={3.5}
+                py={2.5}
+                borderRadius="xl"
+                bg={dirtyBannerBg}
+                borderWidth="1px"
+                borderColor="orange.200"
+              >
+                <Icon as={FaSave} color="orange.500" boxSize={3.5} />
+                <Text fontSize="sm" color="orange.700" fontWeight="semibold">
+                  لديك {dirtyCount} تعديل غير محفوظ — احفظ من الشريط السفلي
+                </Text>
+              </Flex>
+            ) : null}
 
-              {filteredStudents.length === 0 ? (
-                <EmptyState title="لا نتائج" description="جرّب بحثاً أو فلتراً مختلفاً" />
-              ) : (
-                <>
-                  <MobileOnly>
-                    <VStack spacing={2} align="stretch">
-                      {filteredStudents.map((s, i) => {
-                        const st = bulkMap[String(s.id)] || "absent";
-                        const dirty =
-                          (bulkMap[String(s.id)] || "absent") !==
-                          (baselineMap[String(s.id)] || "absent");
-                        return (
-                          <StudentRow
-                            key={s.id}
-                            student={s}
-                            index={i}
-                            status={st}
-                            isDirty={dirty}
-                            onChange={setStatus}
-                          />
-                        );
-                      })}
-                    </VStack>
-                  </MobileOnly>
+            {filteredStudents.length === 0 ? (
+              <EmptyState title="لا نتائج" description="جرّب بحثاً أو فلتراً مختلفاً" />
+            ) : (
+              <>
+                <MobileOnly>
+                  <VStack spacing={2.5} align="stretch">
+                    {filteredStudents.map((s, i) => {
+                      const st = bulkMap[String(s.id)] || "absent";
+                      const dirty =
+                        (bulkMap[String(s.id)] || "absent") !==
+                        (baselineMap[String(s.id)] || "absent");
+                      return (
+                        <StudentRow
+                          key={s.id}
+                          student={s}
+                          index={i}
+                          status={st}
+                          isDirty={dirty}
+                          onChange={setStatus}
+                        />
+                      );
+                    })}
+                  </VStack>
+                </MobileOnly>
 
-                  <DesktopOnly>
-                    <TableContainer borderRadius="xl" borderWidth="1px" borderColor={stickyBorder}>
-                      <Table size="sm">
-                        <Thead bg={tableHeadBg}>
-                          <Tr>
-                            <Th w="48px">#</Th>
-                            <Th>الطالب</Th>
-                            <Th w="100px">الحالة</Th>
-                            <Th w="200px" textAlign="center">
-                              تسجيل سريع
-                            </Th>
-                          </Tr>
-                        </Thead>
-                        <Tbody>
-                          {filteredStudents.map((s, i) => {
-                            const st = bulkMap[String(s.id)] || "absent";
-                            const meta = ATTENDANCE_LABELS[st] || ATTENDANCE_LABELS.absent;
-                            const dirty =
-                              (bulkMap[String(s.id)] || "absent") !==
-                              (baselineMap[String(s.id)] || "absent");
-                            return (
-                              <Tr key={s.id}>
-                                <Td color={muted} fontWeight="bold">
-                                  {i + 1}
-                                </Td>
-                                <Td>
-                                  <Text fontWeight="semibold">{studentName(s)}</Text>
-                                  <Text fontSize="xs" fontFamily="mono" color={muted}>
-                                    {studentCode(s)}
-                                  </Text>
-                                </Td>
-                                <Td>
-                                  {dirty ? (
-                                    <Badge colorScheme="orange" borderRadius="full" fontSize="10px">
-                                      جديد
-                                    </Badge>
-                                  ) : (
-                                    <StatusBadge scheme={meta.scheme}>{meta.label}</StatusBadge>
-                                  )}
-                                </Td>
-                                <Td>
-                                  <Flex justify="center">
-                                    <StatusPicker
-                                      value={st}
-                                      onChange={(v) => setStatus(s.id, v)}
-                                    />
-                                  </Flex>
-                                </Td>
-                              </Tr>
-                            );
-                          })}
-                        </Tbody>
-                      </Table>
-                    </TableContainer>
-                  </DesktopOnly>
-                </>
-              )}
-            </VStack>
-          )}
+                <DesktopOnly>
+                  <TableContainer
+                    borderRadius="2xl"
+                    borderWidth="1px"
+                    borderColor={stickyBorder}
+                    overflow="hidden"
+                  >
+                    <Table size="md">
+                      <Thead bg={tableHeadBg}>
+                        <Tr>
+                          <Th w="56px">#</Th>
+                          <Th>الطالب</Th>
+                          <Th w="110px">الحالة</Th>
+                          <Th w="220px" textAlign="center">
+                            تسجيل سريع
+                          </Th>
+                        </Tr>
+                      </Thead>
+                      <Tbody>
+                        {filteredStudents.map((s, i) => {
+                          const st = bulkMap[String(s.id)] || "absent";
+                          const meta = ATTENDANCE_LABELS[st] || ATTENDANCE_LABELS.absent;
+                          const dirty =
+                            (bulkMap[String(s.id)] || "absent") !==
+                            (baselineMap[String(s.id)] || "absent");
+                          const name = studentName(s);
+                          return (
+                            <Tr
+                              key={s.id}
+                              bg={dirty ? dirtyRowBg : undefined}
+                              _hover={{ bg: dirty ? dirtyRowBg : rowHover }}
+                            >
+                              <Td color={muted} fontWeight="bold" fontSize="sm">
+                                {i + 1}
+                              </Td>
+                              <Td>
+                                <HStack spacing={3}>
+                                  <Circle
+                                    size="36px"
+                                    bg={`${meta.scheme}.100`}
+                                    color={`${meta.scheme}.700`}
+                                    fontWeight="black"
+                                    fontSize="xs"
+                                  >
+                                    {initials(name)}
+                                  </Circle>
+                                  <Box>
+                                    <Text fontWeight="bold">{name}</Text>
+                                    <Text fontSize="xs" fontFamily="mono" color={muted}>
+                                      {studentCode(s)}
+                                    </Text>
+                                  </Box>
+                                </HStack>
+                              </Td>
+                              <Td>
+                                {dirty ? (
+                                  <Badge colorScheme="orange" borderRadius="full" fontSize="10px">
+                                    معدّل
+                                  </Badge>
+                                ) : (
+                                  <StatusBadge scheme={meta.scheme}>{meta.label}</StatusBadge>
+                                )}
+                              </Td>
+                              <Td>
+                                <Flex justify="center">
+                                  <StatusPicker
+                                    value={st}
+                                    onChange={(v) => setStatus(s.id, v)}
+                                  />
+                                </Flex>
+                              </Td>
+                            </Tr>
+                          );
+                        })}
+                      </Tbody>
+                    </Table>
+                  </TableContainer>
+                </DesktopOnly>
+              </>
+            )}
+          </VStack>
+        )}
       </Surface>
 
+      {/* QR Modal */}
       <Modal
         isOpen={isQrOpen}
         onClose={handleQrClose}
-        size={{ base: "full", md: "md" }}
+        size={{ base: "full", md: "lg" }}
         isCentered
         closeOnOverlayClick
       >
-        <ModalOverlay backdropFilter="blur(6px)" />
-        <ModalContent dir="rtl" borderRadius={{ base: "none", md: "2xl" }} m={0}>
-          <ModalHeader pb={2}>
-            <HStack spacing={2}>
-              <Icon as={FaQrcode} color={BRAND_ORANGE} />
-              <Text>مسح بطاقة الطالب</Text>
+        <ModalOverlay bg="blackAlpha.700" backdropFilter="blur(8px)" />
+        <ModalContent dir="rtl" borderRadius={{ base: "none", md: "3xl" }} m={0} overflow="hidden">
+          <Box h="4px" bgGradient={`linear(to-l, ${ACCENT}, ${BRAND_ORANGE})`} />
+          <ModalHeader pb={2} pt={5}>
+            <HStack spacing={3}>
+              <Flex
+                w={10}
+                h={10}
+                borderRadius="xl"
+                bg="orange.50"
+                align="center"
+                justify="center"
+              >
+                <Icon as={FaQrcode} color={BRAND_ORANGE} boxSize={5} />
+              </Flex>
+              <Box>
+                <Text fontWeight="black">مسح بطاقة الطالب</Text>
+                <Text fontSize="xs" color={muted} fontWeight="normal">
+                  {selectedGroup ? field(selectedGroup, "name") : ""} · {formatDate(date)}
+                </Text>
+              </Box>
             </HStack>
           </ModalHeader>
-          <ModalCloseButton />
+          <ModalCloseButton top={4} />
           <ModalBody pb={6}>
             <VStack align="stretch" spacing={4}>
-              <Text fontSize="sm" color={muted} textAlign="center">
-                وجّه الكاميرا لـ QR — يُسجَّل تلقائياً
-              </Text>
-
               <FormControl>
-                <FormLabel fontSize="xs">حالة المسح</FormLabel>
-                <Select
-                  value={scanStatus}
-                  onChange={(e) => setScanStatus(e.target.value)}
-                  borderRadius="xl"
-                  size="sm"
-                >
-                  {Object.entries(ATTENDANCE_LABELS).map(([key, meta]) => (
-                    <option key={key} value={key}>
-                      {meta.label}
-                    </option>
-                  ))}
-                </Select>
+                <FormLabel fontSize="xs" fontWeight="bold" color={muted}>
+                  الحالة عند المسح
+                </FormLabel>
+                <SimpleGrid columns={4} spacing={2}>
+                  {STATUS_KEYS.map((key) => {
+                    const meta = ATTENDANCE_LABELS[key];
+                    const active = scanStatus === key;
+                    return (
+                      <Button
+                        key={key}
+                        size="sm"
+                        borderRadius="xl"
+                        h="40px"
+                        fontWeight="bold"
+                        variant={active ? "solid" : "outline"}
+                        colorScheme={meta.scheme}
+                        onClick={() => setScanStatus(key)}
+                      >
+                        {meta.label}
+                      </Button>
+                    );
+                  })}
+                </SimpleGrid>
               </FormControl>
 
               <Box
-                id="teacher-center-qr-reader"
+                position="relative"
                 borderRadius="2xl"
                 overflow="hidden"
-                minH="280px"
-                w="full"
-                bg="black"
-              />
+                bg={scannerFrame}
+                borderWidth="2px"
+                borderColor={scanning ? "green.400" : "transparent"}
+              >
+                <Box
+                  id="teacher-center-qr-reader"
+                  minH="300px"
+                  w="full"
+                />
+                <Flex
+                  position="absolute"
+                  bottom={3}
+                  left={0}
+                  right={0}
+                  justify="center"
+                  pointerEvents="none"
+                >
+                  <Badge
+                    borderRadius="full"
+                    px={3}
+                    py={1}
+                    bg="blackAlpha.700"
+                    color="white"
+                    fontSize="xs"
+                  >
+                    {scanning ? "الكاميرا تعمل — قرّب البطاقة" : "جاري تشغيل الكاميرا..."}
+                  </Badge>
+                </Flex>
+              </Box>
 
-              {!scanning ? (
-                <Text fontSize="xs" color={muted} textAlign="center">
-                  جاري تشغيل الكاميرا...
-                </Text>
-              ) : null}
-
-              <Box pt={2} borderTopWidth="1px" borderColor={stickyBorder}>
-                <FormLabel fontSize="sm" fontWeight="semibold">
+              <Box pt={1} borderTopWidth="1px" borderColor={stickyBorder}>
+                <FormLabel fontSize="sm" fontWeight="bold" mt={3}>
                   أو الصق رمز QR يدوياً
                 </FormLabel>
                 <Textarea
@@ -772,18 +1050,20 @@ export default function AttendancePage() {
                   onChange={(e) => setManualToken(e.target.value)}
                   borderRadius="xl"
                   rows={2}
-                  placeholder="qr_token أو JSON"
+                  placeholder="qr_token أو JSON من البطاقة"
                   mb={3}
+                  bg={searchBg}
                 />
                 <PrimaryButton
                   onClick={() => submitScan(manualToken)}
                   isLoading={scan.isPending}
                   isDisabled={!manualToken.trim()}
                   w="full"
+                  h="46px"
                   bg="teal.500"
                   _hover={{ bg: "teal.600" }}
                 >
-                  تسجيل
+                  تسجيل الرمز يدوياً
                 </PrimaryButton>
               </Box>
             </VStack>
@@ -791,7 +1071,7 @@ export default function AttendancePage() {
         </ModalContent>
       </Modal>
 
-      {/* Sticky save */}
+      {/* Sticky save bar */}
       {groupId && groupStudents.length > 0 ? (
         <Box
           position="fixed"
@@ -802,9 +1082,9 @@ export default function AttendancePage() {
           bg={stickyBg}
           borderTopWidth="1px"
           borderColor={stickyBorder}
-          boxShadow="0 -8px 24px rgba(15,23,42,0.08)"
+          boxShadow="0 -10px 30px rgba(15,23,42,0.1)"
           px={4}
-          py={3}
+          py={3.5}
         >
           <Flex
             maxW="7xl"
@@ -814,31 +1094,48 @@ export default function AttendancePage() {
             justify="space-between"
             direction={{ base: "column", sm: "row" }}
           >
-            <HStack spacing={2} fontSize="sm" flexWrap="wrap" justify="center">
-              <Badge colorScheme="green" borderRadius="full">
+            <HStack spacing={2} fontSize="sm" flexWrap="wrap" justify={{ base: "center", sm: "flex-start" }}>
+              <Badge colorScheme="green" borderRadius="full" px={2.5} py={1}>
                 {draftCounts.present} حاضر
               </Badge>
-              <Badge colorScheme="red" borderRadius="full">
+              <Badge colorScheme="red" borderRadius="full" px={2.5} py={1}>
                 {draftCounts.absent} غائب
               </Badge>
+              <Badge colorScheme="orange" borderRadius="full" px={2.5} py={1}>
+                {draftCounts.late} متأخر
+              </Badge>
               {loadingToday ? null : (
-                <HStack spacing={1} color={muted} fontSize="xs">
+                <HStack spacing={1} color={muted} fontSize="xs" px={1}>
                   <Icon as={FaCalendarAlt} boxSize={3} />
                   <Text>{formatDate(date)}</Text>
                 </HStack>
               )}
             </HStack>
-            <PrimaryButton
-              leftIcon={<FaSave />}
-              onClick={handleBulkSave}
-              isLoading={bulk.isPending}
-              isDisabled={!isDirty}
-              w={{ base: "full", sm: "auto" }}
-              h="46px"
-              px={8}
-            >
-              حفظ الحضور
-            </PrimaryButton>
+            <HStack spacing={2} w={{ base: "full", sm: "auto" }}>
+              <Button
+                leftIcon={<FaQrcode />}
+                onClick={openQrModal}
+                borderRadius="xl"
+                variant="outline"
+                display={{ base: "inline-flex", md: "none" }}
+                flex={1}
+              >
+                QR
+              </Button>
+              <PrimaryButton
+                leftIcon={<FaSave />}
+                onClick={handleBulkSave}
+                isLoading={bulk.isPending}
+                isDisabled={!isDirty}
+                flex={{ base: 2, sm: "unset" }}
+                w={{ base: "auto", sm: "auto" }}
+                h="48px"
+                px={8}
+                borderRadius="xl"
+              >
+                {isDirty ? `حفظ (${dirtyCount})` : "محفوظ"}
+              </PrimaryButton>
+            </HStack>
           </Flex>
         </Box>
       ) : null}

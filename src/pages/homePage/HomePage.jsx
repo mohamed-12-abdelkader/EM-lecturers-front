@@ -921,6 +921,7 @@ const HomePage = () => {
         setTeacherDisplayName(displayName || fallbackName);
         setTeacherAvatar(avatar || "");
         setAvailableCourses(Array.isArray(payload?.courses) ? payload.courses : []);
+        // وضع السنتر: كل الكورسات مفتوحة — نخفي واجهة التفعيل إن وُجدت لاحقاً عبر is_enrolled
       } catch (err) {
         if (err?.sessionExpired) return;
         if (!mounted) return;

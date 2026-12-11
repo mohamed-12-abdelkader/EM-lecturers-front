@@ -112,6 +112,23 @@ export async function resetManagedStudentPassword(studentId, payload = {}) {
   return unwrap(data, "فشل إعادة تعيين كلمة المرور");
 }
 
+export async function regenerateManagedStudentCode(studentId) {
+  const { data } = await baseUrl.post(
+    `${API}/${studentId}/regenerate-code`,
+    {},
+    { headers: authHeaders("application/json") },
+  );
+  return unwrap(data, "فشل إعادة إنشاء كود الدخول");
+}
+
+export async function exportManagedStudentsCsv(params = {}) {
+  const { data } = await baseUrl.get(`${API}/export.csv${buildQuery(params)}`, {
+    headers: authHeaders(),
+    responseType: "blob",
+  });
+  return data;
+}
+
 /** المدرس يكتب كلمة المرور بنفسه — بدون توليد عشوائي */
 export async function changeManagedStudentPassword(studentId, newPassword) {
   const password = String(newPassword || "").trim();

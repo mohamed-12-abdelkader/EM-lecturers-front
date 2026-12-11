@@ -103,28 +103,34 @@ export async function fetchPublicRegistrationSettings(subdomain) {
     `/api/tenants/public/${encodeURIComponent(subdomain)}/registration-settings`,
   );
   const payload = unwrapPublic(data);
+  const rawMode = payload?.registration_mode;
   const registrationMode =
-    payload?.registration_mode === "teacher_registration"
-      ? "teacher_registration"
+    rawMode === "teacher_registration" || rawMode === "hybrid" || rawMode === "self_registration"
+      ? rawMode
       : "self_registration";
   const selfRegistrationEnabled =
     payload?.self_registration_enabled != null
       ? Boolean(payload.self_registration_enabled)
-      : registrationMode !== "teacher_registration";
+      : registrationMode === "self_registration" || registrationMode === "hybrid";
   const loginWithCodeOnly =
     payload?.login_with_code_only != null
       ? Boolean(payload.login_with_code_only)
       : registrationMode === "teacher_registration";
+  const loginWithStudentCode =
+    payload?.login_with_student_code != null
+      ? Boolean(payload.login_with_student_code)
+      : registrationMode === "teacher_registration" || registrationMode === "hybrid";
 
   return {
     registration_mode: registrationMode,
     self_registration_enabled: selfRegistrationEnabled,
-    login_with_student_code: Boolean(
-      payload?.login_with_student_code ?? loginWithCodeOnly,
-    ),
+    login_with_student_code: loginWithStudentCode,
     login_with_code_only: loginWithCodeOnly,
+    open_all_courses: Boolean(
+      payload?.open_all_courses ?? registrationMode === "teacher_registration",
+    ),
     student_code_digits_only: Boolean(
-      payload?.student_code_digits_only ?? loginWithCodeOnly,
+      payload?.student_code_digits_only ?? loginWithStudentCode,
     ),
     message: payload?.message || "",
     default_password_from_phone: payload?.default_password_from_phone !== false,

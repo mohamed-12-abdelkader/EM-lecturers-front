@@ -255,11 +255,13 @@ export default function TenantHeroSection({
               )}
 
               <HeroStaggerItem className="flex flex-col gap-3 sm:flex-row sm:justify-end">
-                <a href={signupHref} className={`${tlBtnPrimary} gap-2`}>
-                  ابدأ التعلّم الآن
-                  <FaArrowLeft className="text-[10px]" />
-                </a>
-                <a href={loginHref} className={tlBtnOutlineDark}>
+                {signupHref ? (
+                  <a href={signupHref} className={`${tlBtnPrimary} gap-2`}>
+                    ابدأ التعلّم الآن
+                    <FaArrowLeft className="text-[10px]" />
+                  </a>
+                ) : null}
+                <a href={loginHref} className={signupHref ? tlBtnOutlineDark : tlBtnPrimary}>
                   تسجيل الدخول
                 </a>
               </HeroStaggerItem>

@@ -25,6 +25,7 @@ import {
   FaKey,
   FaMobileAlt,
   FaShareAlt,
+  FaSync,
   FaTrash,
 } from "react-icons/fa";
 import { FiPhone, FiUsers } from "react-icons/fi";
@@ -42,6 +43,7 @@ export default function ManagedStudentCard({
   onCopyCode,
   onEdit,
   onShareLogin,
+  onRegenerateCode,
   onResetPassword,
   onResetDevice,
   onStatusChange,
@@ -207,7 +209,7 @@ export default function ManagedStudentCard({
             >
               تعديل
             </Button>
-            {isCodeOnlyLogin ? (
+            {student.student_code ? (
               <Button
                 size="sm"
                 variant="outline"
@@ -218,15 +220,28 @@ export default function ManagedStudentCard({
                 مشاركة الدخول
               </Button>
             ) : null}
-            <Button
-              size="sm"
-              variant="outline"
-              leftIcon={<Icon as={FaKey} />}
-              borderRadius="lg"
-              onClick={() => onResetPassword(student)}
-            >
-              كلمة المرور
-            </Button>
+            {typeof onRegenerateCode === "function" ? (
+              <Button
+                size="sm"
+                variant="outline"
+                leftIcon={<Icon as={FaSync} />}
+                borderRadius="lg"
+                onClick={() => onRegenerateCode(student)}
+              >
+                كود جديد
+              </Button>
+            ) : null}
+            {!isCodeOnlyLogin ? (
+              <Button
+                size="sm"
+                variant="outline"
+                leftIcon={<Icon as={FaKey} />}
+                borderRadius="lg"
+                onClick={() => onResetPassword(student)}
+              >
+                كلمة المرور
+              </Button>
+            ) : null}
             <Button
               size="sm"
               variant="ghost"

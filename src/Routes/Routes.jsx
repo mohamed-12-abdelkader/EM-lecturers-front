@@ -24,6 +24,7 @@ const lazyPage = lazyWithRetry;
 const SingUp = lazyPage(() => import("../pages/signup/SingUp"));
 const WelcomePage = lazyPage(() => import("../pages/signup/WelcomePage"));
 const LoginPage = lazyPage(() => import("../pages/login/LoginPage"));
+const StudentCodeLoginPage = lazyPage(() => import("../pages/login/StudentCodeLoginPage"));
 const TeacherLoginPage = lazyPage(() => import("../pages/login/TeacherLoginPage"));
 const VerifyCode = lazyPage(() => import("../pages/password/VerifyCode"));
 const ResetPassword = lazyPage(() => import("../pages/password/ResetPassword"));
@@ -279,6 +280,14 @@ const AppRouter = () => {
           element={
             <ProtectedLogin>
               <LoginPage />
+            </ProtectedLogin>
+          }
+        />
+        <Route
+          path="/code-login"
+          element={
+            <ProtectedLogin>
+              <StudentCodeLoginPage />
             </ProtectedLogin>
           }
         />

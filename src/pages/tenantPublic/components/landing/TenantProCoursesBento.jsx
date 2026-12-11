@@ -138,7 +138,10 @@ export default function TenantProCoursesBento({
   fallbackImage,
   loginHref,
   signupHref,
+  hideSignup = false,
 }) {
+  const emptyCtaHref = hideSignup ? loginHref : signupHref || loginHref;
+  const emptyCtaLabel = hideSignup ? "تسجيل الدخول برقم الطالب" : "أنشئ حسابك";
   return (
     <section
       id="courses"
@@ -212,11 +215,11 @@ export default function TenantProCoursesBento({
               </div>
               <p className="font-heading font-bold text-[var(--tl-fg)]">لا توجد كورسات حالياً</p>
               <TenantAppLink
-                href={signupHref}
+                href={emptyCtaHref}
                 className="mt-4 inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white"
                 style={{ background: BLUE }}
               >
-                أنشئ حسابك
+                {emptyCtaLabel}
                 <FaArrowLeft className="text-xs" />
               </TenantAppLink>
             </div>
