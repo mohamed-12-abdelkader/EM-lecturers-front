@@ -28,6 +28,7 @@ function isPublicAuthRequest(config) {
     url.includes("/signup") ||
     url.includes("/register") ||
     url.includes("/auth/forgot") ||
+    url.includes("/forgot-password") ||
     url.includes("/auth/reset")
   );
 }
@@ -39,7 +40,8 @@ function isOnAuthPage() {
     path === "/login" ||
     path === "/signup" ||
     path === "/teacher-login" ||
-    path === "/welcome"
+    path === "/welcome" ||
+    path === "/forgot-password"
   );
 }
 

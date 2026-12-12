@@ -28,6 +28,9 @@ const StudentCodeLoginPage = lazyPage(() => import("../pages/login/StudentCodeLo
 const TeacherLoginPage = lazyPage(() => import("../pages/login/TeacherLoginPage"));
 const VerifyCode = lazyPage(() => import("../pages/password/VerifyCode"));
 const ResetPassword = lazyPage(() => import("../pages/password/ResetPassword"));
+const StudentForgotPasswordPage = lazyPage(() =>
+  import("../pages/password/StudentForgotPasswordPage")
+);
 
 // Main Pages
 const Home = lazyPage(() => import("../pages/home/Home"));
@@ -313,6 +316,7 @@ const AppRouter = () => {
           }
         />
         <Route path="/verify_code" element={<VerifyCode />} />
+        <Route path="/forgot-password" element={<StudentForgotPasswordPage />} />
         <Route path="/rest_pass" element={<ResetPassword />} />
 
         {/* Admin Only Routes */}

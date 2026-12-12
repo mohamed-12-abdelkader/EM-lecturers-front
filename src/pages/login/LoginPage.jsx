@@ -22,14 +22,14 @@ import {
   Image,
   useColorModeValue,
   useColorMode,
-  Checkbox
 } from "@chakra-ui/react";
 import { Link, useNavigate } from "react-router-dom";
 import ScrollToTop from "../../components/scollToTop/ScrollToTop";
 import { useEffect, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
-import { FiLock, FiPhone, FiCheckCircle, FiUser } from "react-icons/fi";
+import { FiLock, FiPhone, FiCheckCircle, FiUser, FiKey } from "react-icons/fi";
 import { FaMoon, FaSun, FaBars, FaTimes } from "react-icons/fa";
+import { PiChalkboardTeacherBold } from "react-icons/pi";
 import baseUrl from "../../api/baseUrl";
 import {
   ensureTenantAuthContext,
@@ -522,24 +522,7 @@ const LoginPage = () => {
             w="full"
             gap={0}
           >
-            <Box
-              display="inline-flex"
-              alignItems="center"
-              gap={2}
-              px={3}
-              py={1.5}
-              mb={6}
-              borderRadius="full"
-              bg={statBg}
-              border="1px solid"
-              borderColor={statBorder}
-              boxShadow="0 1px 2px rgba(15,23,42,0.04)"
-            >
-              <Box w={2} h={2} borderRadius="full" bg={BLUE} />
-              <Text fontSize="xs" fontWeight="bold" color={subtextColor} letterSpacing="0.02em">
-                منصة Next Edu التعليمية
-              </Text>
-            </Box>
+        
 
             <Text
               as="h1"
@@ -573,18 +556,20 @@ const LoginPage = () => {
               display="flex"
               alignItems="center"
               justifyContent="center"
-              minH="380px"
+              minH={{ lg: "420px", xl: "460px" }}
             >
               <Image
                 src={LOGIN_HERO}
                 alt="طالب يتعلّم"
-                maxH="400px"
+                maxH={{ lg: "440px", xl: "480px" }}
                 w="auto"
                 maxW="100%"
                 objectFit="contain"
+                objectPosition="center bottom"
                 mixBlendMode={imageBlendMode}
                 loading="eager"
                 draggable={false}
+                filter="drop-shadow(0 28px 40px rgba(49,130,206,0.18))"
                 sx={{ background: "transparent" }}
               />
             </Box>
@@ -621,17 +606,26 @@ const LoginPage = () => {
           bg={formPanelBg}
           align="center"
           justify="center"
-          px={{ base: 5, sm: 8, lg: 12, xl: 16 }}
-          py={{ base: 10, lg: 16 }}
+          px={{ base: 4, sm: 8, lg: 12, xl: 16 }}
+          py={{ base: 8, lg: 16 }}
           borderRight={{ lg: "1px solid" }}
           borderColor={panelDivider}
         >
-          <Box w="full" maxW="400px">
-            <Box display={{ base: "flex", lg: "none" }} justifyContent="center" mb={8}>
+          <Box
+            w="full"
+            maxW="440px"
+            bg={{ base: "transparent", sm: formPanelBg }}
+            borderRadius={{ sm: "3xl" }}
+            borderWidth={{ sm: "1px" }}
+            borderColor={{ sm: panelDivider }}
+            boxShadow={{ sm: "0 24px 60px -28px rgba(15,23,42,0.18)" }}
+            p={{ base: 0, sm: 7, md: 8 }}
+          >
+            <Box display={{ base: "flex", lg: "none" }} justifyContent="center" mb={6}>
               <Image
                 src={LOGIN_HERO}
                 alt="طالب يتعلّم"
-                maxH="200px"
+                maxH="180px"
                 w="auto"
                 objectFit="contain"
                 mixBlendMode={imageBlendMode}
@@ -640,13 +634,31 @@ const LoginPage = () => {
               />
             </Box>
 
-            <Box mb={8}>
+            <Box mb={7} textAlign={{ base: "center", sm: "right" }}>
+              <Box
+                display="inline-flex"
+                alignItems="center"
+                gap={2}
+                px={3}
+                py={1}
+                mb={4}
+                borderRadius="full"
+                bg={`${BLUE}12`}
+                border="1px solid"
+                borderColor={`${BLUE}33`}
+              >
+                <Box w={1.5} h={1.5} borderRadius="full" bg={BLUE} />
+                <Text fontSize="xs" fontWeight="bold" color={BLUE}>
+                  لوحة التعلم
+                </Text>
+              </Box>
               <Text
                 fontSize={{ base: "2xl", sm: "3xl" }}
                 fontWeight="900"
                 color={headingColor}
                 letterSpacing="-0.02em"
                 mb={2}
+                lineHeight="1.25"
               >
                 تسجيل الدخول
               </Text>
@@ -688,7 +700,7 @@ const LoginPage = () => {
             </Box>
 
             <Box as="form" onSubmit={handleLogin}>
-              <VStack spacing={5} align="stretch">
+              <VStack spacing={4} align="stretch">
                 {needsManualSubdomain ? (
                   <FormControl>
                     <FormLabel fontWeight="semibold" color={labelColor} mb={2} fontSize="sm">
@@ -703,7 +715,7 @@ const LoginPage = () => {
                         value={manualSubdomain}
                         onChange={(e) => setManualSubdomain(e.target.value.trim().toLowerCase())}
                         pl={12}
-                        h="52px"
+                        h="54px"
                         borderRadius="xl"
                         borderColor={inputBorder}
                         bg={inputBg}
@@ -736,7 +748,7 @@ const LoginPage = () => {
                       onChange={identifierChange}
                       inputMode={loginWithCodeOnly ? "numeric" : "text"}
                       pl={12}
-                      h="52px"
+                      h="54px"
                       borderRadius="xl"
                       borderColor={inputBorder}
                       bg={inputBg}
@@ -756,17 +768,9 @@ const LoginPage = () => {
 
                 {!loginWithCodeOnly ? (
                   <FormControl>
-                    <Flex justify="space-between" align="center" mb={2}>
-                      <FormLabel fontWeight="semibold" color={labelColor} mb={0} fontSize="sm">
-                        كلمة المرور
-                      </FormLabel>
-                      <Link
-                        to="/verify_code"
-                        style={{ fontSize: "0.8125rem", color: BLUE, fontWeight: 600 }}
-                      >
-                        نسيت كلمة المرور؟
-                      </Link>
-                    </Flex>
+                    <FormLabel fontWeight="semibold" color={labelColor} mb={2} fontSize="sm">
+                      كلمة المرور
+                    </FormLabel>
                     <InputGroup size="lg">
                       <InputLeftElement pointerEvents="none" h="full">
                         <Icon as={FiLock} color="gray.400" />
@@ -777,7 +781,7 @@ const LoginPage = () => {
                         value={pass}
                         onChange={passChange}
                         pl={12}
-                        h="52px"
+                        h="54px"
                         borderRadius="xl"
                         borderColor={inputBorder}
                         bg={inputBg}
@@ -794,25 +798,12 @@ const LoginPage = () => {
                   </FormControl>
                 ) : null}
 
-                <Checkbox
-                  isChecked={false}
-                  onChange={(e) => {
-                    if (e.target.checked) navigate("/teacher-login");
-                  }}
-                  colorScheme="blue"
-                  size="md"
-                  color={labelColor}
-                  mt={1}
-                >
-                  تسجيل دخول كمدرس
-                </Checkbox>
-
                 <Button
                   type="submit"
                   size="lg"
                   w="full"
-                  h="52px"
-                  mt={2}
+                  h="54px"
+                  mt={1}
                   bg={BLUE}
                   color="white"
                   _hover={{
@@ -830,6 +821,56 @@ const LoginPage = () => {
                   isDisabled={loading}
                 >
                   {loading ? "جاري تسجيل الدخول..." : "تسجيل الدخول"}
+                </Button>
+
+                {!loginWithCodeOnly ? (
+                  <Button
+                    as={Link}
+                    to={withTenantQuery("/forgot-password", tenantSubdomain || settingsSubdomain)}
+                    type="button"
+                    variant="outline"
+                    w="full"
+                    h="48px"
+                    borderRadius="xl"
+                    borderColor="orange.300"
+                    bg="orange.50"
+                    color="orange.700"
+                    fontWeight="bold"
+                    fontSize="sm"
+                    leftIcon={<Icon as={FiKey} boxSize={4} />}
+                    _hover={{
+                      bg: "orange.100",
+                      borderColor: "orange.400",
+                      transform: "translateY(-1px)",
+                    }}
+                    _dark={{
+                      bg: "whiteAlpha.100",
+                      borderColor: "orange.500",
+                      color: "orange.200",
+                      _hover: { bg: "whiteAlpha.200" },
+                    }}
+                  >
+                    لو نسيت كلمة السر اضغط هنا
+                  </Button>
+                ) : null}
+
+                <Button
+                  type="button"
+                  as={Link}
+                  to="/teacher-login"
+                  variant="ghost"
+                  w="full"
+                  h="46px"
+                  borderRadius="xl"
+                  borderWidth="1px"
+                  borderColor={inputBorder}
+                  color={labelColor}
+                  fontWeight="semibold"
+                  fontSize="sm"
+                  leftIcon={<Icon as={PiChalkboardTeacherBold} boxSize={5} color={BLUE} />}
+                  _hover={{ bg: outlineHoverBg, borderColor: "blue.300", color: headingColor }}
+                >
+                  تسجيل دخول كمدرس
                 </Button>
               </VStack>
             </Box>
