@@ -72,22 +72,24 @@ const StudentForgotPasswordPage = () => {
     }
 
     const slug =
+      resolveLoginTenantSubdomain() ||
       tenantSubdomain ||
-      resolvedLoginSubdomain ||
+      getTenantSubdomain() ||
       normalizeTenantSlug(manualSubdomain) ||
       null;
 
-    if (needsManualSubdomain && !slug) {
-      setErrorMessage("يرجى إدخال اسم منصة المدرس (subdomain)");
+    if (!slug) {
+      setErrorMessage("يرجى فتح رابط منصة المدرس أو إدخال اسم المنصة (subdomain)");
       return;
     }
 
     try {
       setLoading(true);
-      const payload = { phone: trimmedPhone };
-      if (slug && !hostHasTenant) {
-        payload.subdomain = slug;
-      }
+      // لازم نبعت subdomain دائماً لأن طلب الـ API يروح على api.* وبدونها تُعتبر المنصة default
+      const payload = {
+        phone: trimmedPhone,
+        subdomain: slug,
+      };
 
       const response = await baseUrl.post("/api/auth/forgot-password", payload);
       const message =
