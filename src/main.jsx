@@ -73,6 +73,7 @@ const RootContent = () => {
   const isImmersiveExamTakePage = isExamTakeRoute || isStudentComprehensiveExam;
   const showSidebarForTenantUser =
     Boolean(tenantSubdomain) && (Boolean(student) || Boolean(isTeacher));
+  const isCenterMgmtPage = path.startsWith("/center-mgmt");
   const showSidebar =
     (!tenantSubdomain || showSidebarForTenantUser) &&
     path !== "/landing" &&
@@ -80,7 +81,8 @@ const RootContent = () => {
     !location.pathname.startsWith("/video/") &&
     !location.pathname.startsWith("/drive-video/") &&
     !isCourseFileViewPage &&
-    !isImmersiveExamTakePage;
+    !isImmersiveExamTakePage &&
+    !isCenterMgmtPage;
   const hideStudentBottomNav =
     path === "/landing" ||
     isGuestMarketingHome ||
@@ -92,6 +94,7 @@ const RootContent = () => {
     path.startsWith("/exam/") ||
     path.startsWith("/essay-exam/") ||
     path.startsWith("/comprehensiveexam/") ||
+    path.startsWith("/center-mgmt") ||
     isCourseFileViewPage ||
     isImmersiveExamTakePage;
   const showStudentBottomNav = Boolean(student) && hasUser && !hideStudentBottomNav;

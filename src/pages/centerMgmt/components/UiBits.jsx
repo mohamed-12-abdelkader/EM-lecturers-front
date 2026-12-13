@@ -119,7 +119,7 @@ export function EmptyState({ icon, title, description, action }) {
           align="center"
           justify="center"
         >
-          <Icon as={icon} boxSize={7} color="blue.400" />
+          <Icon as={icon} boxSize={7} color={ACCENT} opacity={0.75} />
         </Flex>
       ) : null}
       <Text fontWeight="black" fontSize={{ base: "md", md: "lg" }} color={titleColor}>

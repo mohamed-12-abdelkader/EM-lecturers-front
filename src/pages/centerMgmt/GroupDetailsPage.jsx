@@ -45,9 +45,9 @@ import {
   FaClipboardList,
   FaClock,
   FaFilePdf,
-  FaLayerGroup,
   FaMoneyBillWave,
   FaPlus,
+  FaQrcode,
   FaUserGraduate,
   FaUsers,
 } from "react-icons/fa";
@@ -62,6 +62,7 @@ import {
 import { apiErrorMessage } from "../../api/centerMgmtApi";
 import {
   ACCENT,
+  BRAND_ORANGE,
   SUBSCRIPTION_LABELS,
   field,
   formatDate,
@@ -73,11 +74,9 @@ import {
 import {
   DesktopOnly,
   EmptyState,
-  KpiCard,
   ListCard,
   LoadingBlock,
   MobileOnly,
-  PageHeader,
   PrimaryButton,
   StatusBadge,
   Surface,
@@ -91,7 +90,7 @@ const emptyStudent = {
   full_name: "",
   phone: "",
   parent_phone: "",
-  payment_status: "unpaid",
+  payment_status: "",
   amount_paid: "",
   exemption_reason: "",
 };
@@ -102,37 +101,72 @@ const emptyExam = {
   exam_date: todayISO(),
 };
 
-function SectionHead({ icon, title, count, action }) {
+function SectionHead({ title, count, action }) {
   const titleColor = useColorModeValue("gray.900", "white");
-  const line = useColorModeValue("gray.200", "gray.700");
+  const countBg = useColorModeValue("blue.50", "whiteAlpha.100");
 
   return (
     <Flex justify="space-between" align="center" gap={3} mb={4} flexWrap="wrap">
-      <HStack spacing={2.5} minW={0}>
+      <HStack spacing={2} minW={0}>
+        <Text fontWeight="black" fontSize={{ base: "md", md: "lg" }} color={titleColor}>
+          {title}
+        </Text>
+        {count != null ? (
+          <Badge
+            bg={countBg}
+            color={ACCENT}
+            borderRadius="full"
+            px={2.5}
+            fontSize="xs"
+            fontWeight="bold"
+          >
+            {count}
+          </Badge>
+        ) : null}
+      </HStack>
+      {action}
+    </Flex>
+  );
+}
+
+function StatTile({ label, value, icon, accent = ACCENT, softBg, emphasize }) {
+  const border = useColorModeValue("gray.200", "gray.700");
+  const cardBg = useColorModeValue(emphasize ? softBg || "blue.50" : "white", "gray.800");
+  const titleColor = useColorModeValue("gray.900", "white");
+  const muted = useColorModeValue("gray.500", "gray.400");
+  const iconSoft = useColorModeValue(softBg || "blue.50", "whiteAlpha.100");
+
+  return (
+    <Box
+      p={{ base: 3.5, md: 4 }}
+      bg={cardBg}
+      borderRadius="2xl"
+      borderWidth="1px"
+      borderColor={emphasize ? `${accent}33` : border}
+      h="full"
+    >
+      <Flex justify="space-between" align="flex-start" gap={3}>
+        <Box minW={0}>
+          <Text fontSize="xs" fontWeight="bold" color={muted} mb={1.5}>
+            {label}
+          </Text>
+          <Text fontSize={{ base: "lg", md: "xl" }} fontWeight="black" color={titleColor} lineHeight="1.2">
+            {value}
+          </Text>
+        </Box>
         <Flex
-          w={9}
-          h={9}
-          borderRadius="lg"
-          bg="blue.50"
-          _dark={{ bg: "whiteAlpha.100" }}
+          w={10}
+          h={10}
+          borderRadius="xl"
+          bg={iconSoft}
           align="center"
           justify="center"
           flexShrink={0}
         >
-          <Icon as={icon} color={ACCENT} boxSize={4} />
+          <Icon as={icon} color={accent} boxSize={4} />
         </Flex>
-        <Text fontWeight="black" fontSize="md" color={titleColor}>
-          {title}
-        </Text>
-        {count != null ? (
-          <Badge colorScheme="blue" borderRadius="full" px={2.5} fontSize="xs">
-            {count}
-          </Badge>
-        ) : null}
-        <Box flex={1} h="1px" bg={line} display={{ base: "none", md: "block" }} minW={8} />
-      </HStack>
-      {action}
-    </Flex>
+      </Flex>
+    </Box>
   );
 }
 
@@ -141,12 +175,12 @@ function ExamListItem({ exam, studentsCount, onOpen }) {
   const recorded = field(exam, "recorded_count", "recordedCount");
   const studentsTotal = field(exam, "students_count", "studentsCount") ?? studentsCount;
   const muted = useColorModeValue("gray.500", "gray.400");
-  const dayBg = useColorModeValue("purple.50", "whiteAlpha.100");
-  const dayColor = useColorModeValue("purple.700", "purple.200");
+  const dayBg = useColorModeValue("blue.50", "whiteAlpha.100");
+  const dayColor = useColorModeValue("blue.700", "blue.200");
 
   return (
     <ListCard onClick={() => onOpen(exam)} cursor="pointer" title="اضغط لرصد الدرجات" p={4}>
-      <Box h="3px" bg="purple.400" borderTopRadius="2xl" mx={-4} mt={-4} mb={3} />
+      <Box h="3px" bg={ACCENT} borderTopRadius="2xl" mx={-4} mt={-4} mb={3} />
       <Flex justify="space-between" align="flex-start" gap={3}>
         <HStack spacing={3} align="flex-start" minW={0} flex={1}>
           <Flex
@@ -158,7 +192,7 @@ function ExamListItem({ exam, studentsCount, onOpen }) {
             justify="center"
             flexShrink={0}
           >
-            <Icon as={FaClipboardList} color="purple.500" boxSize={4} />
+            <Icon as={FaClipboardList} color={ACCENT} boxSize={4} />
           </Flex>
           <Box minW={0}>
             <Text fontWeight="black" fontSize="md" color={ACCENT} noOfLines={2} lineHeight="1.4">
@@ -262,6 +296,7 @@ export default function GroupDetailsPage() {
   const tableHeadBg = useColorModeValue("gray.50", "whiteAlpha.50");
   const tableRowHover = useColorModeValue("blue.50", "whiteAlpha.50");
   const searchInputBg = useColorModeValue("gray.50", "whiteAlpha.50");
+  const cardBg = useColorModeValue("white", "gray.800");
 
   const filteredStudents = useMemo(() => {
     const term = studentSearch.trim().toLowerCase();
@@ -332,21 +367,23 @@ export default function GroupDetailsPage() {
     field(group, "grade_name", "gradeName") || field(group?.grade, "name") || null;
 
   const handleAdd = async () => {
-    if (!form.full_name.trim() || !form.phone.trim()) {
-      toast({ title: "الاسم ورقم الهاتف مطلوبان", status: "warning", duration: 2500 });
+    if (!form.full_name.trim()) {
+      toast({ title: "اسم الطالب مطلوب", status: "warning", duration: 2500 });
       return;
     }
     const payload = {
       full_name: form.full_name.trim(),
-      phone: form.phone.trim(),
-      parent_phone: form.parent_phone || null,
-      payment_status: form.payment_status,
+      phone: form.phone.trim() || null,
+      parent_phone: form.parent_phone.trim() || null,
     };
-    if (form.payment_status === "partial") {
-      payload.amount_paid = Number(form.amount_paid) || 0;
-    }
-    if (form.payment_status === "exempt") {
-      payload.exemption_reason = form.exemption_reason || null;
+    if (form.payment_status) {
+      payload.payment_status = form.payment_status;
+      if (form.payment_status === "partial") {
+        payload.amount_paid = Number(form.amount_paid) || 0;
+      }
+      if (form.payment_status === "exempt") {
+        payload.exemption_reason = form.exemption_reason || null;
+      }
     }
     try {
       await addStudentToGroup.mutateAsync({ groupId, payload });
@@ -391,94 +428,142 @@ export default function GroupDetailsPage() {
 
   return (
     <Box>
-      <PageHeader
-        title={field(group, "name")}
-        description="إدارة الطلاب، الامتحانات، ورصد الدرجات في مكان واحد"
-        actions={
-          <>
-            {students.length > 0 ? (
-              <Button
-                leftIcon={<FaFilePdf />}
-                variant="outline"
-                colorScheme="orange"
-                borderRadius="xl"
-                size={{ base: "sm", md: "md" }}
-                onClick={handleExportCardsPdf}
-                isLoading={exportingCards}
-                loadingText={
-                  exportProgress.total
-                    ? `${exportProgress.current}/${exportProgress.total}`
-                    : "جاري..."
-                }
+      {/* Back + header */}
+      <Button
+        as={RouterLink}
+        to="/center-mgmt/groups"
+        variant="ghost"
+        size="sm"
+        leftIcon={<FaArrowRight />}
+        color={muted}
+        mb={3}
+        px={1}
+        fontWeight="semibold"
+        _hover={{ color: ACCENT, bg: "transparent" }}
+      >
+        العودة إلى المجموعات
+      </Button>
+
+      <Flex
+        direction={{ base: "column", md: "row" }}
+        justify="space-between"
+        align={{ base: "stretch", md: "flex-start" }}
+        gap={4}
+        mb={{ base: 4, md: 5 }}
+      >
+        <Box minW={0}>
+          <Text
+            as="h1"
+            fontSize={{ base: "xl", md: "2xl" }}
+            fontWeight="black"
+            color={titleColor}
+            letterSpacing="-0.02em"
+            mb={2}
+          >
+            {field(group, "name")}
+          </Text>
+          <HStack spacing={2} flexWrap="wrap">
+            <StatusBadge scheme={paused ? "orange" : "green"}>
+              {paused ? "متوقفة" : "نشطة"}
+            </StatusBadge>
+            {gradeName ? (
+              <Badge
+                bg={dayBg}
+                color={dayColor}
+                borderRadius="full"
+                px={2.5}
+                py={0.5}
+                fontSize="xs"
+                fontWeight="bold"
               >
-                كروت PDF
-              </Button>
+                {gradeName}
+              </Badge>
             ) : null}
-            <PrimaryButton leftIcon={<FaPlus />} onClick={onOpen} size={{ base: "sm", md: "md" }}>
-              إضافة طالب
-            </PrimaryButton>
+          </HStack>
+          {field(group, "notes") ? (
+            <Text fontSize="sm" color={muted} mt={2} noOfLines={2}>
+              {field(group, "notes")}
+            </Text>
+          ) : null}
+        </Box>
+
+        <HStack spacing={2} flexWrap="wrap" align="center">
+          {students.length > 0 ? (
             <Button
-              as={RouterLink}
-              to="/center-mgmt/groups"
-              leftIcon={<FaArrowRight />}
-              variant="ghost"
-              size="sm"
+              leftIcon={<FaFilePdf />}
+              variant="outline"
+              borderColor={heroBorder}
+              color={BRAND_ORANGE}
               borderRadius="xl"
+              size={{ base: "sm", md: "md" }}
+              onClick={handleExportCardsPdf}
+              isLoading={exportingCards}
+              loadingText={
+                exportProgress.total
+                  ? `${exportProgress.current}/${exportProgress.total}`
+                  : "جاري..."
+              }
+              _hover={{ bg: "orange.50", borderColor: "orange.300" }}
             >
-              المجموعات
+              كروت PDF
             </Button>
-          </>
-        }
-      />
+          ) : null}
+          <Button
+            leftIcon={<FaPlus />}
+            variant="outline"
+            borderColor={heroBorder}
+            borderRadius="xl"
+            size={{ base: "sm", md: "md" }}
+            fontWeight="bold"
+            onClick={() => {
+              setExamForm({ ...emptyExam, exam_date: todayISO() });
+              onExamOpen();
+            }}
+            _hover={{ bg: "blue.50", borderColor: "blue.300" }}
+          >
+            امتحان جديد
+          </Button>
+          <PrimaryButton leftIcon={<FaPlus />} onClick={onOpen} size={{ base: "sm", md: "md" }}>
+            إضافة طالب
+          </PrimaryButton>
+        </HStack>
+      </Flex>
 
-      {/* Hero */}
-      <Surface p={0} overflow="hidden" mb={5} borderColor={heroBorder}>
-        <Box h="4px" bgGradient="linear(to-l, blue.500, orange.500)" />
-        <Box p={{ base: 4, md: 5 }}>
-          <Flex justify="space-between" align="flex-start" gap={4} flexWrap="wrap" mb={4}>
-            <HStack spacing={4} align="flex-start" minW={0}>
-              <Flex
-                w={{ base: 12, md: 14 }}
-                h={{ base: 12, md: 14 }}
-                borderRadius="2xl"
-                bgGradient="linear(135deg, blue.500, orange.500)"
-                align="center"
-                justify="center"
-                flexShrink={0}
-                boxShadow="md"
-              >
-                <Icon as={FaLayerGroup} color="white" boxSize={{ base: 5, md: 6 }} />
-              </Flex>
-              <Box minW={0}>
-                <HStack spacing={2} mb={1.5} flexWrap="wrap">
-                  <StatusBadge scheme={paused ? "orange" : "green"}>
-                    {paused ? "متوقفة" : "نشطة"}
-                  </StatusBadge>
-                  {gradeName ? (
-                    <Badge colorScheme="gray" borderRadius="full" px={2.5} fontSize="xs">
-                      {gradeName}
-                    </Badge>
-                  ) : null}
-                </HStack>
-                <Text fontWeight="black" fontSize={{ base: "lg", md: "xl" }} color={titleColor} noOfLines={2}>
-                  {field(group, "name")}
-                </Text>
-                {field(group, "notes") ? (
-                  <Text fontSize="sm" color={muted} mt={1} noOfLines={2}>
-                    {field(group, "notes")}
-                  </Text>
-                ) : null}
-              </Box>
-            </HStack>
-            <HStack spacing={2} fontSize="sm" color={muted} flexWrap="wrap">
-              <Icon as={FaClock} />
-              <Text fontWeight="semibold" color={titleColor}>
-                {field(group, "start_time", "startTime") || "—"} –{" "}
-                {field(group, "end_time", "endTime") || "—"}
+      {/* KPI row */}
+      <SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} spacing={3} mb={{ base: 4, md: 5 }}>
+        <Box
+          p={{ base: 3.5, md: 4 }}
+          bg={cardBg}
+          borderRadius="2xl"
+          borderWidth="1px"
+          borderColor={heroBorder}
+          gridColumn={{ base: "auto", lg: "span 1" }}
+        >
+          <Flex justify="space-between" align="flex-start" gap={3} mb={days.length ? 3 : 0}>
+            <Box minW={0}>
+              <Text fontSize="xs" fontWeight="bold" color={muted} mb={1.5}>
+                موعد المجموعة
               </Text>
-            </HStack>
+              <HStack spacing={2} color={titleColor}>
+                <Icon as={FaClock} color={ACCENT} boxSize={3.5} />
+                <Text fontWeight="black" fontSize={{ base: "md", md: "lg" }}>
+                  {field(group, "start_time", "startTime") || "—"} –{" "}
+                  {field(group, "end_time", "endTime") || "—"}
+                </Text>
+              </HStack>
+            </Box>
+            <Flex
+              w={10}
+              h={10}
+              borderRadius="xl"
+              bg={dayBg}
+              align="center"
+              justify="center"
+              flexShrink={0}
+            >
+              <Icon as={FaCalendarAlt} color={ACCENT} boxSize={4} />
+            </Flex>
           </Flex>
-
           {days.length > 0 ? (
             <Wrap spacing={2}>
               {days.map((d) => (
@@ -498,121 +583,62 @@ export default function GroupDetailsPage() {
               ))}
             </Wrap>
           ) : (
-            <Text fontSize="sm" color={muted}>
+            <Text fontSize="xs" color={muted}>
               لم تُحدَّد أيام الحضور
             </Text>
           )}
         </Box>
-      </Surface>
 
-      <SimpleGrid columns={{ base: 2, md: 4 }} spacing={{ base: 2.5, md: 4 }} mb={5}>
-        <KpiCard label="الطلاب" value={students.length} icon={FaUsers} color="blue" />
-        <KpiCard
+        <StatTile
+          label="الطلاب"
+          value={students.length}
+          icon={FaUsers}
+          accent={ACCENT}
+          softBg="blue.50"
+        />
+        <StatTile
           label="الامتحانات"
           value={exams.length}
           icon={FaClipboardList}
-          color="purple"
+          accent={ACCENT}
+          softBg="blue.50"
         />
-        <KpiCard
+        <StatTile
           label="الاشتراك الشهري"
           value={formatMoney(field(group, "monthly_fee", "monthlyFee"))}
           icon={FaMoneyBillWave}
-          color="orange"
-        />
-        <KpiCard
-          label="موعد المجموعة"
-          value={`${field(group, "start_time", "startTime") || "—"} – ${field(group, "end_time", "endTime") || "—"}`}
-          icon={FaClock}
-          color="teal"
+          accent={BRAND_ORANGE}
+          softBg="orange.50"
+          emphasize
         />
       </SimpleGrid>
 
       <SimpleGrid columns={{ base: 1, xl: 2 }} spacing={{ base: 4, md: 5 }} alignItems="start">
-        {/* Exams */}
+        {/* Students — right in RTL */}
         <Surface>
           <SectionHead
-            icon={FaClipboardList}
-            title="امتحانات المجموعة"
-            count={exams.length}
-            action={
-              <PrimaryButton
-                size="sm"
-                leftIcon={<FaPlus />}
-                onClick={() => {
-                  setExamForm({ ...emptyExam, exam_date: todayISO() });
-                  onExamOpen();
-                }}
-              >
-                امتحان جديد
-              </PrimaryButton>
-            }
-          />
-
-          {loadingExams ? (
-            <LoadingBlock label="جاري تحميل الامتحانات..." />
-          ) : exams.length === 0 ? (
-            <Box py={6} textAlign="center">
-              <Icon as={FaClipboardList} boxSize={8} color="purple.300" mb={3} />
-              <Text fontWeight="bold" mb={1}>
-                لا توجد امتحانات
-              </Text>
-              <Text fontSize="sm" color={muted} mb={4}>
-                أنشئ امتحاناً وارصد درجات الطلاب
-              </Text>
-              <PrimaryButton size="sm" leftIcon={<FaPlus />} onClick={onExamOpen}>
-                إضافة امتحان
-              </PrimaryButton>
-            </Box>
-          ) : (
-            <VStack spacing={3} align="stretch">
-              {exams.map((exam) => (
-                <ExamListItem
-                  key={exam.id}
-                  exam={exam}
-                  studentsCount={students.length}
-                  onOpen={openExamGrades}
-                />
-              ))}
-            </VStack>
-          )}
-        </Surface>
-
-        {/* Students */}
-        <Surface>
-          <SectionHead
-            icon={FaUserGraduate}
             title="طلاب المجموعة"
             count={students.length}
             action={
-              students.length > 0 ? (
-                <Button
-                  leftIcon={<FaFilePdf />}
-                  size="sm"
-                  variant="outline"
-                  colorScheme="orange"
-                  borderRadius="xl"
-                  onClick={handleExportCardsPdf}
-                  isLoading={exportingCards}
-                >
-                  PDF
-                </Button>
-              ) : null
+              <PrimaryButton size="sm" leftIcon={<FaPlus />} onClick={onOpen}>
+                إضافة طالب
+              </PrimaryButton>
             }
           />
 
           {loadingStudents ? (
             <LoadingBlock />
           ) : students.length === 0 ? (
-            <Box py={6} textAlign="center">
-              <Icon as={FaUserGraduate} boxSize={8} color="blue.300" mb={3} />
-              <Text fontWeight="bold" mb={1}>
-                لا يوجد طلاب
-              </Text>
-              <Text fontSize="sm" color={muted} mb={4}>
-                أضف طلاباً ليُنشأ لهم QR تلقائياً
-              </Text>
-              <PrimaryButton onClick={onOpen}>إضافة طالب</PrimaryButton>
-            </Box>
+            <EmptyState
+              icon={FaQrcode}
+              title="لا يوجد طلاب في المجموعة"
+              description="أضف طلاباً للمجموعة ليُنشأ لهم كود QR تلقائياً ويظهروا في الحضور والمدفوعات."
+              action={
+                <PrimaryButton leftIcon={<FaPlus />} onClick={onOpen}>
+                  إضافة طالب
+                </PrimaryButton>
+              }
+            />
           ) : (
             <>
               <Box mb={4}>
@@ -696,13 +722,71 @@ export default function GroupDetailsPage() {
             </>
           )}
         </Surface>
+
+        {/* Exams */}
+        <Surface>
+          <SectionHead
+            title="امتحانات المجموعة"
+            count={exams.length}
+            action={
+              <Button
+                size="sm"
+                leftIcon={<FaPlus />}
+                variant="outline"
+                borderColor={heroBorder}
+                borderRadius="xl"
+                fontWeight="bold"
+                onClick={() => {
+                  setExamForm({ ...emptyExam, exam_date: todayISO() });
+                  onExamOpen();
+                }}
+                _hover={{ bg: "blue.50", borderColor: "blue.300" }}
+              >
+                امتحان جديد
+              </Button>
+            }
+          />
+
+          {loadingExams ? (
+            <LoadingBlock label="جاري تحميل الامتحانات..." />
+          ) : exams.length === 0 ? (
+            <EmptyState
+              icon={FaClipboardList}
+              title="لا توجد امتحانات مسجّلة"
+              description="أنشئ امتحاناً للمجموعة ثم ارصد درجات الطلاب بسهولة."
+              action={
+                <PrimaryButton
+                  size="sm"
+                  leftIcon={<FaPlus />}
+                  onClick={() => {
+                    setExamForm({ ...emptyExam, exam_date: todayISO() });
+                    onExamOpen();
+                  }}
+                >
+                  إضافة امتحان
+                </PrimaryButton>
+              }
+            />
+          ) : (
+            <VStack spacing={3} align="stretch">
+              {exams.map((exam) => (
+                <ExamListItem
+                  key={exam.id}
+                  exam={exam}
+                  studentsCount={students.length}
+                  onOpen={openExamGrades}
+                />
+              ))}
+            </VStack>
+          )}
+        </Surface>
       </SimpleGrid>
 
       {/* Add student modal */}
       <Modal isOpen={isOpen} onClose={onClose} size={{ base: "full", md: "lg" }} isCentered scrollBehavior="inside">
         <ModalOverlay backdropFilter="blur(6px)" />
         <ModalContent dir="rtl" borderRadius={{ base: "none", md: "2xl" }} m={0}>
-          <Box h="3px" bgGradient="linear(to-l, blue.500, orange.500)" borderTopRadius="2xl" />
+          <Box h="3px" bg={ACCENT} borderTopRadius="2xl" />
           <ModalHeader>إضافة طالب للمجموعة</ModalHeader>
           <ModalCloseButton />
           <ModalBody>
@@ -719,16 +803,17 @@ export default function GroupDetailsPage() {
                 />
               </FormControl>
               <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3}>
-                <FormControl isRequired>
-                  <FormLabel fontWeight="semibold">هاتف الطالب</FormLabel>
+                <FormControl>
+                  <FormLabel fontWeight="semibold">هاتف الطالب (اختياري)</FormLabel>
                   <Input
                     value={form.phone}
                     onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
                     borderRadius="xl"
+                    placeholder="01xxxxxxxxx"
                   />
                 </FormControl>
                 <FormControl>
-                  <FormLabel fontWeight="semibold">هاتف ولي الأمر</FormLabel>
+                  <FormLabel fontWeight="semibold">هاتف ولي الأمر (اختياري)</FormLabel>
                   <Input
                     value={form.parent_phone}
                     onChange={(e) => setForm((f) => ({ ...f, parent_phone: e.target.value }))}
@@ -737,11 +822,12 @@ export default function GroupDetailsPage() {
                 </FormControl>
               </SimpleGrid>
               <FormControl>
-                <FormLabel fontWeight="semibold">حالة دفع الشهر الحالي</FormLabel>
+                <FormLabel fontWeight="semibold">حالة دفع الشهر الحالي (اختياري)</FormLabel>
                 <Select
                   value={form.payment_status}
                   onChange={(e) => setForm((f) => ({ ...f, payment_status: e.target.value }))}
                   borderRadius="xl"
+                  placeholder="بدون تحديد"
                 >
                   {Object.entries(SUBSCRIPTION_LABELS).map(([key, meta]) => (
                     <option key={key} value={key}>
@@ -797,7 +883,7 @@ export default function GroupDetailsPage() {
       <Modal isOpen={isExamOpen} onClose={onExamClose} size={{ base: "full", md: "md" }} isCentered>
         <ModalOverlay backdropFilter="blur(6px)" />
         <ModalContent dir="rtl" borderRadius={{ base: "none", md: "2xl" }} m={0}>
-          <Box h="3px" bgGradient="linear(to-l, blue.500, orange.500)" borderTopRadius="2xl" />
+          <Box h="3px" bg={ACCENT} borderTopRadius="2xl" />
           <ModalHeader>امتحان جديد</ModalHeader>
           <ModalCloseButton />
           <ModalBody>

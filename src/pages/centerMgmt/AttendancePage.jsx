@@ -1075,7 +1075,7 @@ export default function AttendancePage() {
       {groupId && groupStudents.length > 0 ? (
         <Box
           position="fixed"
-          bottom={{ base: "72px", md: 0 }}
+          bottom={0}
           left={0}
           right={0}
           zIndex={25}
