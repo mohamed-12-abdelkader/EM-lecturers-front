@@ -217,16 +217,11 @@
     <div id="root"></div>
     <script>
       (function () {
-        function applyTenantPwaFromCache(sub) {
+        function applyTenantPwaBranding(sub, t, teacher) {
           try {
             if (!sub) return;
-            var raw = sessionStorage.getItem("tenant-public:" + sub);
-            if (!raw) return;
-            var json = JSON.parse(raw);
-            var t = json && json.data && json.data.tenant;
-            var teacher = json && json.data && json.data.teacher;
             var logo =
-              (t && (t.favicon_url || t.icon_url || t.logo_url || t.avatar_url)) ||
+              (t && (t.favicon_url || t.icon_url || t.logo_url || t.brand_logo_url || t.avatar_url)) ||
               (teacher && (teacher.avatar || teacher.image)) ||
               null;
             var nice = String(sub).replace(/[-_]+/g, " ");
@@ -254,20 +249,23 @@
               shortName: appTitle.length > 12 ? appTitle.slice(0, 11) + "…" : appTitle,
               description: "منصة " + appTitle + " التعليمية",
               iconUrl: logo,
-              themeColor: "#3182CE",
+              themeColor: (t && (t.primary_color || (t.theme && t.theme.primary_color))) || "#3182CE",
               backgroundColor: "#ffffff",
             };
 
-            // نفس الأصل — Chrome يعتمد عليه عند التثبيت (blob غير موثوق)
-            var mlink = document.querySelector('link[rel="manifest"]');
-            if (mlink) {
-              mlink.href =
-                "/manifest.webmanifest?tenant=" +
-                encodeURIComponent(sub) +
-                "&v=" +
-                encodeURIComponent(String(appTitle).slice(0, 16));
-              mlink.setAttribute("data-tenant-pwa-manifest", "true");
-            }
+            // أعد إنشاء رابط المانيفست عشان المتصفح يجلب هوية المنصة قبل التثبيت
+            document.querySelectorAll('link[rel="manifest"]').forEach(function (el) {
+              el.parentNode && el.parentNode.removeChild(el);
+            });
+            var mlink = document.createElement("link");
+            mlink.rel = "manifest";
+            mlink.href =
+              "/manifest.webmanifest?tenant=" +
+              encodeURIComponent(sub) +
+              "&v=" +
+              encodeURIComponent(String(appTitle).slice(0, 16));
+            mlink.setAttribute("data-tenant-pwa-manifest", "true");
+            document.head.appendChild(mlink);
 
             if (typeof caches !== "undefined") {
               caches.open("em-tenant-pwa-branding-v1").then(function (cache) {
@@ -291,6 +289,41 @@
           } catch (e) {}
         }
 
+        function applyTenantPwaFromCache(sub) {
+          try {
+            if (!sub) return;
+            var raw = sessionStorage.getItem("tenant-public:" + sub);
+            if (!raw) return;
+            var json = JSON.parse(raw);
+            var t = json && json.data && json.data.tenant;
+            var teacher = json && json.data && json.data.teacher;
+            applyTenantPwaBranding(sub, t, teacher);
+          } catch (e) {}
+        }
+
+        function fetchTenantPwaEarly(sub) {
+          try {
+            if (!sub || typeof fetch !== "function") return;
+            fetch("/api/tenants/public/" + encodeURIComponent(sub), {
+              headers: { Accept: "application/json" },
+              credentials: "omit",
+            })
+              .then(function (r) {
+                return r.ok ? r.json() : null;
+              })
+              .then(function (json) {
+                if (!json) return;
+                try {
+                  sessionStorage.setItem("tenant-public:" + sub, JSON.stringify(json));
+                } catch (e) {}
+                var t = json.data && json.data.tenant;
+                var teacher = json.data && json.data.teacher;
+                applyTenantPwaBranding(sub, t, teacher);
+              })
+              .catch(function () {});
+          } catch (e) {}
+        }
+
         try {
           var host = (location.hostname || "").toLowerCase();
           var parts = host.split(".");
@@ -304,8 +337,18 @@
           var splashKey = isTenant ? "em-tenant-splash:" + sub : "";
           var alreadyShown = splashKey ? sessionStorage.getItem(splashKey) === "1" : true;
 
-          // PWA مبكراً من الكاش (حتى لو ما ظهرت شاشة التحميل)
-          if (isTenant) applyTenantPwaFromCache(sub);
+          // PWA مبكراً: كاش الجلسة ثم جلب فوري لهوية المنصة قبل ما المستخدم يثبّت
+          if (isTenant) {
+            applyTenantPwaFromCache(sub);
+            fetchTenantPwaEarly(sub);
+            // حتى قبل وصول الـ API — اربط المانيفست بـ tenant عشان متثبتش باسم الشركة
+            var earlyLink = document.querySelector('link[rel="manifest"]');
+            if (earlyLink) {
+              earlyLink.href =
+                "/manifest.webmanifest?tenant=" + encodeURIComponent(sub) + "&v=boot";
+              earlyLink.setAttribute("data-tenant-pwa-manifest", "true");
+            }
+          }
 
           // شاشة التحميل: أول فتح لـ / على منصة مدرس — نفس شكل BrandLoadingScreen
           var showFancy =

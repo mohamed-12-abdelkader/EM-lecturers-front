@@ -53,11 +53,19 @@ export default function ManagedStudentCard({
   const cardBg = useColorModeValue("white", "gray.800");
   const textColor = useColorModeValue("gray.900", "white");
   const subColor = useColorModeValue("gray.500", "gray.400");
-  const codeBg = useColorModeValue("blue.50", "blue.900");
+  const codeBg = useColorModeValue("blue.50", "whiteAlpha.100");
+  const codeBorder = useColorModeValue("blue.200", "blue.700");
+  const codeLabel = useColorModeValue("blue.700", "blue.200");
   const hoverBorder = useColorModeValue("blue.200", "blue.700");
 
   const st = statusMeta[student.account_status] || statusMeta.inactive;
-  const code = formatStudentCode(student.student_code);
+  const rawCode =
+    student.student_code ??
+    student.studentCode ??
+    student.code ??
+    student.id;
+  const code = formatStudentCode(rawCode);
+  const canCopy = Boolean(code);
   const deviceBound = Boolean(
     student.device_bound || student.registered_ip || student.device_ip,
   );
@@ -109,31 +117,6 @@ export default function ManagedStudentCard({
                     غيّر كلمة المرور
                   </Badge>
                 ) : null}
-              </HStack>
-
-              <HStack spacing={2} flexWrap="wrap">
-                <HStack
-                  spacing={1.5}
-                  bg={codeBg}
-                  px={2.5}
-                  py={1}
-                  borderRadius="lg"
-                  dir="ltr"
-                >
-                  <Code bg="transparent" fontSize="sm" fontWeight="800" color="blue.700" _dark={{ color: "blue.200" }}>
-                    {code || "—"}
-                  </Code>
-                  <Tooltip label="نسخ رقم الطالب">
-                    <IconButton
-                      aria-label="نسخ رقم الطالب"
-                      icon={<FaCopy />}
-                      size="xs"
-                      variant="ghost"
-                      colorScheme="blue"
-                      onClick={() => onCopyCode(code)}
-                    />
-                  </Tooltip>
-                </HStack>
                 <Badge
                   variant="subtle"
                   colorScheme={deviceBound ? "blue" : "gray"}
@@ -185,6 +168,53 @@ export default function ManagedStudentCard({
             </Menu>
           </Flex>
 
+          <Flex
+            mt={2}
+            mb={1}
+            align={{ base: "stretch", sm: "center" }}
+            justify="space-between"
+            gap={3}
+            flexDir={{ base: "column", sm: "row" }}
+            bg={codeBg}
+            borderWidth="1px"
+            borderColor={codeBorder}
+            borderRadius="xl"
+            px={3}
+            py={2.5}
+          >
+            <Box minW={0}>
+              <Text fontSize="xs" fontWeight="700" color={codeLabel} mb={0.5}>
+                كود الطالب (ID)
+              </Text>
+              <Code
+                bg="transparent"
+                fontSize={{ base: "xl", md: "2xl" }}
+                fontWeight="900"
+                color="blue.700"
+                letterSpacing="0.06em"
+                dir="ltr"
+                px={0}
+                _dark={{ color: "blue.200" }}
+              >
+                {code || "—"}
+              </Code>
+            </Box>
+            <Tooltip label={canCopy ? "نسخ كود الطالب" : "لا يوجد كود"} hasArrow>
+              <Button
+                size="sm"
+                colorScheme="blue"
+                leftIcon={<Icon as={FaCopy} />}
+                borderRadius="lg"
+                fontWeight="700"
+                flexShrink={0}
+                isDisabled={!canCopy}
+                onClick={() => onCopyCode(code)}
+              >
+                نسخ الكود
+              </Button>
+            </Tooltip>
+          </Flex>
+
           <SimpleMeta
             grade={student.grade?.name}
             group={
@@ -209,7 +239,7 @@ export default function ManagedStudentCard({
             >
               تعديل
             </Button>
-            {student.student_code ? (
+            {canCopy ? (
               <Button
                 size="sm"
                 variant="outline"
@@ -242,15 +272,6 @@ export default function ManagedStudentCard({
                 كلمة المرور
               </Button>
             ) : null}
-            <Button
-              size="sm"
-              variant="ghost"
-              leftIcon={<Icon as={FaCopy} />}
-              borderRadius="lg"
-              onClick={() => onCopyCode(code)}
-            >
-              نسخ الرقم
-            </Button>
           </HStack>
         </Box>
       </Flex>

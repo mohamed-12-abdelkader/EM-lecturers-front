@@ -29,7 +29,6 @@ import { useEffect, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
 import { FiLock, FiPhone, FiCheckCircle, FiUser, FiKey } from "react-icons/fi";
 import { FaMoon, FaSun, FaBars, FaTimes } from "react-icons/fa";
-import { PiChalkboardTeacherBold } from "react-icons/pi";
 import baseUrl from "../../api/baseUrl";
 import {
   ensureTenantAuthContext,
@@ -163,14 +162,18 @@ const LoginPage = () => {
     };
   }, [settingsSubdomain, navigate]);
 
-  const pageBg = useColorModeValue("#f8fafc", "gray.950");
+  const pageBg = useColorModeValue(
+    hasTenantNavbar ? "#EEF4FB" : "#f8fafc",
+    "gray.950",
+  );
   const illustrationBg = useColorModeValue("#f0f6ff", "gray.900");
   const formPanelBg = useColorModeValue("white", "gray.950");
+  const formCardBg = useColorModeValue("white", "gray.900");
   const headingColor = useColorModeValue("slate.900", "white");
   const subtextColor = useColorModeValue("slate.500", "gray.400");
   const labelColor = useColorModeValue("slate.700", "gray.300");
   const inputBorder = useColorModeValue("slate.200", "gray.600");
-  const inputBg = useColorModeValue("white", "gray.900");
+  const inputBg = useColorModeValue("#F8FAFC", "gray.800");
   const bottomTextColor = useColorModeValue("slate.400", "gray.500");
   const statBg = useColorModeValue("white", "whiteAlpha.50");
   const statBorder = useColorModeValue("slate.200", "whiteAlpha.100");
@@ -178,6 +181,9 @@ const LoginPage = () => {
   const panelDivider = useColorModeValue("slate.200", "gray.800");
   const blobColor = useColorModeValue("rgba(49,130,206,0.12)", "rgba(49,130,206,0.08)");
   const outlineHoverBg = useColorModeValue("slate.50", "whiteAlpha.50");
+  const forgotBg = useColorModeValue("orange.50", "whiteAlpha.100");
+  const forgotBorder = useColorModeValue("orange.200", "orange.600");
+  const forgotColor = useColorModeValue("orange.700", "orange.200");
 
   const playAuthSuccessSound = async () => {
     try {
@@ -603,45 +609,64 @@ const LoginPage = () => {
         {/* Form panel */}
         <Flex
           flex={1}
-          bg={formPanelBg}
+          bg={{ base: pageBg, lg: formPanelBg }}
           align="center"
           justify="center"
-          px={{ base: 4, sm: 8, lg: 12, xl: 16 }}
-          py={{ base: 8, lg: 16 }}
+          px={{ base: 3.5, sm: 8, lg: 12, xl: 16 }}
+          py={{ base: hasTenantNavbar ? 5 : 8, lg: 16 }}
           borderRight={{ lg: "1px solid" }}
           borderColor={panelDivider}
+          position="relative"
+          overflow="hidden"
         >
+          {hasTenantNavbar ? (
+            <Box
+              display={{ base: "block", lg: "none" }}
+              position="absolute"
+              inset={0}
+              pointerEvents="none"
+              bg={`radial-gradient(ellipse 70% 45% at 50% -10%, ${BLUE}22, transparent 60%)`}
+              aria-hidden
+            />
+          ) : null}
+
           <Box
             w="full"
             maxW="440px"
-            bg={{ base: "transparent", sm: formPanelBg }}
-            borderRadius={{ sm: "3xl" }}
-            borderWidth={{ sm: "1px" }}
-            borderColor={{ sm: panelDivider }}
-            boxShadow={{ sm: "0 24px 60px -28px rgba(15,23,42,0.18)" }}
-            p={{ base: 0, sm: 7, md: 8 }}
+            position="relative"
+            bg={{ base: formCardBg, lg: "transparent" }}
+            borderRadius={{ base: "2xl", lg: "none" }}
+            borderWidth={{ base: "1px", lg: 0 }}
+            borderColor={{ base: panelDivider, lg: "transparent" }}
+            boxShadow={{
+              base: "0 18px 48px -24px rgba(15,23,42,0.22)",
+              lg: "none",
+            }}
+            p={{ base: 5, sm: 7, md: 8, lg: 0 }}
           >
-            <Box display={{ base: "flex", lg: "none" }} justifyContent="center" mb={6}>
-              <Image
-                src={LOGIN_HERO}
-                alt="طالب يتعلّم"
-                maxH="180px"
-                w="auto"
-                objectFit="contain"
-                mixBlendMode={imageBlendMode}
-                draggable={false}
-                sx={{ background: "transparent" }}
-              />
-            </Box>
+            {!hasTenantNavbar ? (
+              <Box display={{ base: "flex", lg: "none" }} justifyContent="center" mb={5}>
+                <Image
+                  src={LOGIN_HERO}
+                  alt="طالب يتعلّم"
+                  maxH="140px"
+                  w="auto"
+                  objectFit="contain"
+                  mixBlendMode={imageBlendMode}
+                  draggable={false}
+                  sx={{ background: "transparent" }}
+                />
+              </Box>
+            ) : null}
 
-            <Box mb={7} textAlign={{ base: "center", sm: "right" }}>
+            <Box mb={{ base: 5, sm: 7 }} textAlign={{ base: "center", sm: "right" }}>
               <Box
                 display="inline-flex"
                 alignItems="center"
                 gap={2}
                 px={3}
                 py={1}
-                mb={4}
+                mb={3}
                 borderRadius="full"
                 bg={`${BLUE}12`}
                 border="1px solid"
@@ -653,7 +678,7 @@ const LoginPage = () => {
                 </Text>
               </Box>
               <Text
-                fontSize={{ base: "2xl", sm: "3xl" }}
+                fontSize={{ base: "1.65rem", sm: "3xl" }}
                 fontWeight="900"
                 color={headingColor}
                 letterSpacing="-0.02em"
@@ -662,7 +687,7 @@ const LoginPage = () => {
               >
                 تسجيل الدخول
               </Text>
-              <Text fontSize="md" color={subtextColor} lineHeight="1.7">
+              <Text fontSize={{ base: "sm", sm: "md" }} color={subtextColor} lineHeight="1.7">
                 {loginWithCodeOnly
                   ? "أدخل رقم الطالب للمتابعة إلى لوحة التعلم"
                   : "أدخل بيانات حسابك للمتابعة إلى لوحة التعلم"}
@@ -687,12 +712,11 @@ const LoginPage = () => {
                   mt={4}
                   p={3}
                   borderRadius="xl"
-                  bg="orange.50"
+                  bg={forgotBg}
                   border="1px solid"
-                  borderColor="orange.200"
-                  _dark={{ bg: "whiteAlpha.100", borderColor: "orange.700" }}
+                  borderColor={forgotBorder}
                 >
-                  <Text fontSize="xs" color="orange.800" _dark={{ color: "orange.200" }} lineHeight="tall">
+                  <Text fontSize="xs" color={forgotColor} lineHeight="tall">
                     {SINGLE_DEVICE_NOTICE}
                   </Text>
                 </Box>
@@ -700,7 +724,7 @@ const LoginPage = () => {
             </Box>
 
             <Box as="form" onSubmit={handleLogin}>
-              <VStack spacing={4} align="stretch">
+              <VStack spacing={3.5} align="stretch">
                 {needsManualSubdomain ? (
                   <FormControl>
                     <FormLabel fontWeight="semibold" color={labelColor} mb={2} fontSize="sm">
@@ -715,7 +739,7 @@ const LoginPage = () => {
                         value={manualSubdomain}
                         onChange={(e) => setManualSubdomain(e.target.value.trim().toLowerCase())}
                         pl={12}
-                        h="54px"
+                        h="52px"
                         borderRadius="xl"
                         borderColor={inputBorder}
                         bg={inputBg}
@@ -727,6 +751,7 @@ const LoginPage = () => {
                         _focus={{
                           borderColor: BLUE,
                           boxShadow: `0 0 0 3px rgba(49,130,206,0.15)`,
+                          bg: formCardBg,
                         }}
                         transition="all 0.15s"
                       />
@@ -748,7 +773,7 @@ const LoginPage = () => {
                       onChange={identifierChange}
                       inputMode={loginWithCodeOnly ? "numeric" : "text"}
                       pl={12}
-                      h="54px"
+                      h="52px"
                       borderRadius="xl"
                       borderColor={inputBorder}
                       bg={inputBg}
@@ -760,6 +785,7 @@ const LoginPage = () => {
                       _focus={{
                         borderColor: BLUE,
                         boxShadow: `0 0 0 3px rgba(49,130,206,0.15)`,
+                        bg: formCardBg,
                       }}
                       transition="all 0.15s"
                     />
@@ -781,7 +807,7 @@ const LoginPage = () => {
                         value={pass}
                         onChange={passChange}
                         pl={12}
-                        h="54px"
+                        h="52px"
                         borderRadius="xl"
                         borderColor={inputBorder}
                         bg={inputBg}
@@ -791,6 +817,7 @@ const LoginPage = () => {
                         _focus={{
                           borderColor: BLUE,
                           boxShadow: `0 0 0 3px rgba(49,130,206,0.15)`,
+                          bg: formCardBg,
                         }}
                         transition="all 0.15s"
                       />
@@ -802,20 +829,20 @@ const LoginPage = () => {
                   type="submit"
                   size="lg"
                   w="full"
-                  h="54px"
+                  h="52px"
                   mt={1}
                   bg={BLUE}
                   color="white"
                   _hover={{
                     bg: "#2b6cb0",
                     transform: "translateY(-1px)",
-                    boxShadow: "0 8px 24px rgba(49,130,206,0.35)",
+                    boxShadow: "0 10px 28px rgba(49,130,206,0.38)",
                   }}
                   _active={{ bg: "#2c5282", transform: "translateY(0)" }}
                   borderRadius="xl"
                   fontSize="md"
-                  fontWeight="bold"
-                  boxShadow="0 4px 14px rgba(49,130,206,0.25)"
+                  fontWeight="extrabold"
+                  boxShadow="0 8px 22px rgba(49,130,206,0.28)"
                   transition="all 0.2s"
                   rightIcon={loading ? <Spinner size="sm" color="white" /> : undefined}
                   isDisabled={loading}
@@ -832,9 +859,9 @@ const LoginPage = () => {
                     w="full"
                     h="48px"
                     borderRadius="xl"
-                    borderColor="orange.300"
-                    bg="orange.50"
-                    color="orange.700"
+                    borderColor={forgotBorder}
+                    bg={forgotBg}
+                    color={forgotColor}
                     fontWeight="bold"
                     fontSize="sm"
                     leftIcon={<Icon as={FiKey} boxSize={4} />}
@@ -853,44 +880,26 @@ const LoginPage = () => {
                     لو نسيت كلمة السر اضغط هنا
                   </Button>
                 ) : null}
-
-                <Button
-                  type="button"
-                  as={Link}
-                  to="/teacher-login"
-                  variant="ghost"
-                  w="full"
-                  h="46px"
-                  borderRadius="xl"
-                  borderWidth="1px"
-                  borderColor={inputBorder}
-                  color={labelColor}
-                  fontWeight="semibold"
-                  fontSize="sm"
-                  leftIcon={<Icon as={PiChalkboardTeacherBold} boxSize={5} color={BLUE} />}
-                  _hover={{ bg: outlineHoverBg, borderColor: "blue.300", color: headingColor }}
-                >
-                  تسجيل دخول كمدرس
-                </Button>
               </VStack>
             </Box>
 
             {selfRegistrationEnabled ? (
-              <Box mt={8} pt={8} borderTop="1px solid" borderColor={panelDivider} textAlign="center">
-                <Text fontSize="sm" color={subtextColor} mb={4}>
+              <Box mt={6} pt={5} borderTop="1px solid" borderColor={panelDivider} textAlign="center">
+                <Text fontSize="sm" color={subtextColor} mb={3}>
                   ليس لديك حساب بعد؟
                 </Text>
                 <Button
                   variant="outline"
-                  borderColor={inputBorder}
+                  borderColor={headingColor}
+                  borderWidth="1.5px"
                   color={headingColor}
-                  _hover={{ bg: outlineHoverBg, borderColor: BLUE }}
+                  _hover={{ bg: outlineHoverBg, borderColor: BLUE, color: BLUE }}
                   size="lg"
                   w="full"
                   h="48px"
                   borderRadius="xl"
                   fontSize="sm"
-                  fontWeight="semibold"
+                  fontWeight="bold"
                   transition="all 0.2s"
                   onClick={() => navigate(withTenantQuery("/signup", tenantSubdomain || settingsSubdomain))}
                 >
@@ -898,14 +907,14 @@ const LoginPage = () => {
                 </Button>
               </Box>
             ) : (
-              <Box mt={8} pt={8} borderTop="1px solid" borderColor={panelDivider} textAlign="center">
+              <Box mt={6} pt={5} borderTop="1px solid" borderColor={panelDivider} textAlign="center">
                 <Text fontSize="sm" color={subtextColor} lineHeight="tall">
                   إنشاء الحساب يتم بواسطة المدرس. اطلب رقم الطالب من مدرسك ثم سجّل الدخول به.
                 </Text>
               </Box>
             )}
 
-            <Text mt={8} textAlign="center" fontSize="xs" color={bottomTextColor}>
+            <Text mt={5} textAlign="center" fontSize="xs" color={bottomTextColor}>
               محمي بتشفير آمن · Next Edu © {new Date().getFullYear()}
             </Text>
           </Box>

@@ -157,7 +157,6 @@ export function clearExpiredAuthQuietly() {
 
 function resolveLoginRedirect(user) {
   const role = String(user?.role || "").toLowerCase();
-  if (role === "teacher") return "/teacher-login";
   return "/login";
 }
 

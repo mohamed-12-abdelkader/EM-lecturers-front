@@ -5,6 +5,8 @@ import {
   FaQrcode,
   FaCalendarAlt,
   FaMoneyBillWave,
+  FaChartBar,
+  FaCog,
 } from "react-icons/fa";
 
 /** Brand — aligned with teacher dashboard */
@@ -64,9 +66,26 @@ export const CENTER_NAV = [
   { to: "groups", label: "المجموعات", fullLabel: "المجموعات", icon: FaUsers },
   { to: "students", label: "الطلاب", fullLabel: "الطلاب", icon: FaUserGraduate },
   { to: "attendance", label: "الحضور", fullLabel: "الحضور", icon: FaQrcode },
+  { to: "reports", label: "التقارير", fullLabel: "تقارير الحضور", icon: FaChartBar },
   { to: "subscriptions", label: "المالي", fullLabel: "الشهر المالي", icon: FaCalendarAlt },
   { to: "payments", label: "المدفوعات", fullLabel: "المدفوعات", icon: FaMoneyBillWave },
+  { to: "settings", label: "إعدادات", fullLabel: "إعدادات السنتر", icon: FaCog },
 ];
+
+export const ATTENDANCE_MODE_LABELS = {
+  group_schedule: "حسب موعد المجموعة",
+  flexible_weekly: "مرن بعدد المحاضرات الأسبوعية",
+};
+
+export const WEEK_START_LABELS = {
+  0: "الأحد",
+  1: "الاثنين",
+  2: "الثلاثاء",
+  3: "الأربعاء",
+  4: "الخميس",
+  5: "الجمعة",
+  6: "السبت",
+};
 
 export function formatMoney(value, currency = "ج.م") {
   const num = Number(value);

@@ -23,9 +23,9 @@ import {
   FaCheckCircle,
   FaCalendarAlt,
 } from "react-icons/fa";
-import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import baseUrl from "../../api/baseUrl";
-import MeetingRecordingPlayerModal from "./MeetingRecordingPlayerModal";
+import { getRecordingWatchPath } from "../../utils/recordingWatchPath";
 import {
   formatMeetingDateTime,
   isScheduledInFuture,
@@ -219,12 +219,7 @@ function StudentStreamRow({ stream, onWatchRecording }) {
               borderRadius="lg"
               fontWeight="700"
               w={{ base: "full", md: "auto" }}
-              onClick={() =>
-                onWatchRecording({
-                  url: stream.egress_url,
-                  title: stream.title || "تسجيل المحاضرة",
-                })
-              }
+              onClick={() => onWatchRecording(stream)}
             >
               مشاهدة التسجيل
             </Button>
@@ -236,16 +231,21 @@ function StudentStreamRow({ stream, onWatchRecording }) {
 }
 
 const StudentStreamsList = ({ courseId }) => {
-  const [recordingModal, setRecordingModal] = useState({
-    open: false,
-    url: "",
-    title: "",
-  });
+  const navigate = useNavigate();
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["studentCourseStreams", courseId],
     queryFn: () => fetchCourseStreams(courseId),
   });
+
+  const openRecording = (stream) => {
+    const path = getRecordingWatchPath(
+      stream?.egress_url,
+      stream?.title || "تسجيل المحاضرة",
+    );
+    if (path === "#") return;
+    navigate(path);
+  };
 
   const subTextColor = useColorModeValue("gray.500", "gray.400");
   const cardBg = useColorModeValue("white", "gray.800");
@@ -363,9 +363,7 @@ const StudentStreamsList = ({ courseId }) => {
             <StudentStreamRow
               key={stream.id}
               stream={stream}
-              onWatchRecording={({ url, title }) =>
-                setRecordingModal({ open: true, url, title })
-              }
+              onWatchRecording={openRecording}
             />
           ))}
         </VStack>
@@ -382,12 +380,6 @@ const StudentStreamsList = ({ courseId }) => {
           </div>
         </Center>
       )}
-      <MeetingRecordingPlayerModal
-        isOpen={recordingModal.open}
-        onClose={() => setRecordingModal({ open: false, url: "", title: "" })}
-        videoUrl={recordingModal.url}
-        title={recordingModal.title}
-      />
     </Box>
   );
 };

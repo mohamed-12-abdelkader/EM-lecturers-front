@@ -34,9 +34,10 @@ import {
   FaEllipsisV,
 } from "react-icons/fa";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import baseUrl from "../../api/baseUrl";
-import MeetingRecordingPlayerModal from "./MeetingRecordingPlayerModal";
+import { getRecordingWatchPath } from "../../utils/recordingWatchPath";
 import CourseFormModal, {
   CourseModalFieldCard,
   CourseModalFieldLabel,
@@ -304,6 +305,7 @@ function StreamRow({
 }
 
 const CourseStreamsList = ({ courseId, onCreateClick }) => {
+  const navigate = useNavigate();
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["myStreams", courseId],
     queryFn: () => fetchStreams(courseId),
@@ -331,13 +333,17 @@ const CourseStreamsList = ({ courseId, onCreateClick }) => {
   const [editScheduledLocal, setEditScheduledLocal] = useState("");
   const [deletingStream, setDeletingStream] = useState(null);
   const [downloadingId, setDownloadingId] = useState(null);
-  const [recordingModal, setRecordingModal] = useState({
-    open: false,
-    url: "",
-    title: "",
-  });
   const [savingEdit, setSavingEdit] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  const openRecording = (stream) => {
+    const path = getRecordingWatchPath(
+      stream?.egress_url,
+      stream?.title || "تسجيل المحاضرة",
+    );
+    if (path === "#") return;
+    navigate(path);
+  };
 
   const handleUpdateTitle = async (e) => {
     e?.preventDefault?.();
@@ -501,13 +507,7 @@ const CourseStreamsList = ({ courseId, onCreateClick }) => {
                 }}
                 onDelete={setDeletingStream}
                 onDownload={handleDownload}
-                onWatchRecording={(s) =>
-                  setRecordingModal({
-                    open: true,
-                    url: s.egress_url,
-                    title: s.title || "تسجيل المحاضرة",
-                  })
-                }
+                onWatchRecording={openRecording}
               />
             ))}
           </VStack>
@@ -617,12 +617,6 @@ const CourseStreamsList = ({ courseId, onCreateClick }) => {
         </Box>
       </CourseFormModal>
 
-      <MeetingRecordingPlayerModal
-        isOpen={recordingModal.open}
-        onClose={() => setRecordingModal({ open: false, url: "", title: "" })}
-        videoUrl={recordingModal.url}
-        title={recordingModal.title}
-      />
     </Box>
   );
 };

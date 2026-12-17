@@ -5,6 +5,7 @@ import ProblemScenes from "./ProblemScenes";
 import DayAfterEm from "./DayAfterEm";
 import EcosystemDemo from "./EcosystemDemo";
 import SocialProof from "./SocialProof";
+import PricingPlans from "./PricingPlans";
 import FinalCta from "./FinalCta";
 import { EM, emFont } from "./theme";
 
@@ -89,6 +90,7 @@ export default function EmStoryLanding() {
         <DayAfterEm />
         <EcosystemDemo />
         <SocialProof />
+        <PricingPlans />
         <FinalCta />
       </main>
     </div>

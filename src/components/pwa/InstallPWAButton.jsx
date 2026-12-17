@@ -18,7 +18,7 @@ export default function InstallPWAButton({
   className = "",
   variant = "hero", // "hero" | "solid" | "link"
 }) {
-  const { canShowInstallButton, canInstallNative, isIos, promptInstall } =
+  const { canShowInstallButton, canInstallNative, isIos, isInstalled, promptInstall } =
     usePWAInstall();
   const [iosOpen, setIosOpen] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(false);
@@ -43,9 +43,9 @@ export default function InstallPWAButton({
   }, [appName]);
 
   const handleClick = async () => {
-    if (busy) return;
+    if (busy || isInstalled) return;
 
-    // iOS: guided Add to Home Screen
+    // iOS: guided Add to Home Screen (أيقونة على الشاشة الرئيسية)
     if (isIos && !canInstallNative) {
       setIosOpen(true);
       return;
@@ -80,7 +80,7 @@ export default function InstallPWAButton({
   return (
     <>
       <AnimatePresence>
-        {canShowInstallButton ? (
+        {canShowInstallButton && !isInstalled ? (
           <motion.div
             key="pwa-install-cta"
             initial={{ opacity: 0, y: 12, scale: 0.96 }}

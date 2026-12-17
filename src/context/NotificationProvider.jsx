@@ -26,7 +26,6 @@ import {
   hasOptedInToPush,
   onServiceWorkerMessage,
   setupWebPush,
-  shouldPromptForPush,
   syncPushSubscriptionSilently,
 } from "../utils/pushNotifications";
 
@@ -241,11 +240,9 @@ export function NotificationProvider({ children }) {
         refreshNotifications(true);
 
         const permission = getNotificationPermission();
+        setShowPushPrompt(false);
         if (permission === "granted") {
-          setShowPushPrompt(false);
           syncPushSubscriptionSilently().catch(() => {});
-        } else {
-          setShowPushPrompt(shouldPromptForPush());
         }
       } else {
         hasInitializedRef.current = false;
@@ -371,6 +368,7 @@ export function NotificationProvider({ children }) {
   return (
     <NotificationContext.Provider value={value}>
       {children}
+      {/* دائماً null — يُبقى الاستيراد لإزالة أي Portal عالق بعد HMR */}
       <PushPermissionPrompt />
     </NotificationContext.Provider>
   );

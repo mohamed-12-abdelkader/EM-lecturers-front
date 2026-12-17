@@ -9,6 +9,7 @@ import TenantSearchBar from "./components/TenantSearchBar";
 import { useTenantPageMetadata } from "../../Hooks/tenantPublic/useTenantPageMetadata";
 import TenantSeoHead from "./components/TenantSeoHead";
 import { getLandingDesign, landingNavChrome, resolveLandingLayout } from "./tenantLandingDesigns";
+import { resolveTenantPlatformIcon } from "../../utils/tenantBrandLogo";
 
 const TENANT_FONT_LINK_ID = "tenant-public-arabic-fonts";
 
@@ -104,6 +105,7 @@ export default function TenantPublicShell({
       <TenantPublicNavbar
         brandName={brandName}
         specialty={tenant?.specialty || teacher?.subject}
+        brandIcon={resolveTenantPlatformIcon(tenant)}
         tenantAvatar={tenant?.avatar_url}
         isDarkMode={isDarkMode}
         toggleTheme={toggleTheme}

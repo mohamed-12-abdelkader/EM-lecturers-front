@@ -209,9 +209,19 @@ const ManagedStudentsPage = () => {
   }, [isTeacher, loadStudents]);
 
   const copyStudentCode = async (code) => {
+    const value = formatStudentCode(code);
+    if (!value) {
+      toast({ title: "لا يوجد كود للنسخ", status: "warning", duration: 2000 });
+      return;
+    }
     try {
-      await navigator.clipboard.writeText(formatStudentCode(code));
-      toast({ title: "تم نسخ رقم الطالب", status: "success", duration: 2000 });
+      await navigator.clipboard.writeText(value);
+      toast({
+        title: "تم نسخ كود الطالب",
+        description: value,
+        status: "success",
+        duration: 2000,
+      });
     } catch {
       toast({ title: "تعذر النسخ", status: "error", duration: 2000 });
     }

@@ -3,6 +3,7 @@ import {
   Badge,
   Box,
   Button,
+  Checkbox,
   Flex,
   FormControl,
   FormLabel,
@@ -55,6 +56,7 @@ import { Html5Qrcode } from "html5-qrcode";
 import {
   useAttendance,
   useAttendanceMutations,
+  useCenterSettings,
   useGroupStudents,
   useGroups,
 } from "../../Hooks/centerMgmt/useCenterMgmtQueries";
@@ -62,6 +64,7 @@ import { apiErrorMessage } from "../../api/centerMgmtApi";
 import {
   ACCENT,
   ATTENDANCE_LABELS,
+  ATTENDANCE_MODE_LABELS,
   BRAND_ORANGE,
   field,
   formatDate,
@@ -486,6 +489,10 @@ export default function AttendancePage() {
     };
   }, [isQrOpen, groupId]);
 
+  const { data: centerSettings } = useCenterSettings();
+  const [allowException, setAllowException] = useState(false);
+  const attendanceMode = centerSettings?.attendance_mode || "group_schedule";
+
   const handleBulkSave = async () => {
     if (!groupId) return;
     const records = Object.entries(bulkMap).map(([student_id, status]) => ({
@@ -494,16 +501,21 @@ export default function AttendancePage() {
     }));
     if (!records.length) return;
     try {
-      await bulk.mutateAsync({
+      const result = await bulk.mutateAsync({
         group_id: Number(groupId),
         attendance_date: date,
+        allow_exception: allowException || undefined,
         records,
       });
+      const skipped = result?.skipped?.length || 0;
       toast({
         title: "تم حفظ الحضور",
-        description: `حاضر ${draftCounts.present} · غائب ${draftCounts.absent}`,
-        status: "success",
-        duration: 2500,
+        description:
+          skipped > 0
+            ? `حاضر ${draftCounts.present} · غائب ${draftCounts.absent} · تم تخطي ${skipped}`
+            : `حاضر ${draftCounts.present} · غائب ${draftCounts.absent}`,
+        status: skipped > 0 ? "warning" : "success",
+        duration: 2800,
       });
       setBaselineMap({ ...bulkMap });
       refetch();
@@ -526,7 +538,7 @@ export default function AttendancePage() {
     <Box pb={{ base: groupId ? "108px" : 4, md: groupId && isDirty ? "96px" : 4 }}>
       <PageHeader
         title="تسجيل الحضور"
-        description="جلسة سريعة: اختر المجموعة، امسح QR أو علّم يدوياً، ثم احفظ"
+        description={`جلسة سريعة: اختر المجموعة، امسح QR أو علّم يدوياً، ثم احفظ · النظام: ${ATTENDANCE_MODE_LABELS[attendanceMode] || attendanceMode}`}
         actions={
           groupId ? (
             <PrimaryButton
@@ -1104,6 +1116,15 @@ export default function AttendancePage() {
               <Badge colorScheme="orange" borderRadius="full" px={2.5} py={1}>
                 {draftCounts.late} متأخر
               </Badge>
+              {attendanceMode === "group_schedule" ? (
+                <Checkbox
+                  size="sm"
+                  isChecked={allowException}
+                  onChange={(e) => setAllowException(e.target.checked)}
+                >
+                  استثناء خارج الموعد
+                </Checkbox>
+              ) : null}
               {loadingToday ? null : (
                 <HStack spacing={1} color={muted} fontSize="xs" px={1}>
                   <Icon as={FaCalendarAlt} boxSize={3} />

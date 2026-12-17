@@ -17,13 +17,14 @@ import {
   AlertDescription,
   Tooltip,
 } from "@chakra-ui/react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { FaExclamationTriangle, FaArrowRight, FaExpand, FaCompress, FaPlay } from "react-icons/fa";
 import { motion } from "framer-motion";
 
 import ScrollToTop from "../../components/scollToTop/ScrollToTop";
 import SecureVideoPlayer from "../../components/video/SecureVideoPlayer";
 import {
+  buildPlaybackFromMediaUrl,
   fetchSecurePlayback,
   sendPlaybackHeartbeat,
 } from "../../api/videoSecurityApi";
@@ -51,10 +52,22 @@ function isPlaybackContextAllowed() {
 
 const Video = () => {
   const { videoId, token: urlToken } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+
+  const externalSrc = (searchParams.get("src") || "").trim();
+  const isExternalWatch = Boolean(externalSrc) || videoId === "watch";
+  const pageTitle =
+    (searchParams.get("title") || "").trim() ||
+    (isExternalWatch ? "تسجيل المحاضرة" : "مشغل الدرس");
+
   useCriticalActivity(ACTIVITY_TYPES.LECTURE, {
-    enabled: Boolean(videoId),
-    id: videoId ? `video:${videoId}` : "video",
+    enabled: Boolean(externalSrc || videoId),
+    id: externalSrc
+      ? `recording:${externalSrc.slice(-48)}`
+      : videoId
+        ? `video:${videoId}`
+        : "video",
   });
 
   const [playback, setPlayback] = useState(null);
@@ -82,6 +95,26 @@ const Video = () => {
       return;
     }
 
+    // تسجيل البث المباشر: تشغيل من الرابط مباشرة على نفس صفحة المشغّل
+    if (externalSrc) {
+      const data = buildPlaybackFromMediaUrl(externalSrc);
+      if (!data) {
+        setError("رابط التسجيل غير صالح أو غير مدعوم.");
+        setPlayback(null);
+      } else {
+        setPlayback(data);
+        setError("");
+      }
+      setLoading(false);
+      return;
+    }
+
+    if (videoId === "watch") {
+      setError("رابط التسجيل غير موجود.");
+      setLoading(false);
+      return;
+    }
+
     const load = async () => {
       try {
         setLoading(true);
@@ -101,10 +134,12 @@ const Video = () => {
     };
 
     if (videoId) load();
-  }, [videoId, authToken]);
+  }, [videoId, authToken, externalSrc]);
 
   useEffect(() => {
-    if (!playback?.sessionId || !videoId) return undefined;
+    if (externalSrc || !playback?.sessionId || !videoId || videoId === "watch") {
+      return undefined;
+    }
 
     const tick = () => {
       const video = videoElRef.current;
@@ -117,7 +152,7 @@ const Video = () => {
     tick();
     const id = window.setInterval(tick, HEARTBEAT_MS);
     return () => window.clearInterval(id);
-  }, [playback?.sessionId, videoId, authToken]);
+  }, [playback?.sessionId, videoId, authToken, externalSrc]);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -232,11 +267,11 @@ const Video = () => {
             <Icon as={FaPlay} boxSize={3.5} ml="2px" />
           </Flex>
           <Box>
-            <Text fontSize="sm" fontWeight="bold" color="white" letterSpacing="tight">
-              مشغل الدرس
+            <Text fontSize="sm" fontWeight="bold" color="white" letterSpacing="tight" noOfLines={1}>
+              {pageTitle}
             </Text>
             <Text fontSize="xs" color="whiteAlpha.600">
-              مشاهدة آمنة داخل المنصة
+              {isExternalWatch ? "تسجيل المحاضرة المباشرة" : "مشاهدة آمنة داخل المنصة"}
             </Text>
           </Box>
         </HStack>
@@ -266,7 +301,7 @@ const Video = () => {
             borderRadius="xl"
             fontWeight="bold"
           >
-            العودة للدرس
+            {isExternalWatch ? "العودة" : "العودة للدرس"}
           </Button>
         </HStack>
       </Flex>

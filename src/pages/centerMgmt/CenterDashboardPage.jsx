@@ -32,11 +32,9 @@ import {
   FaClock,
   FaGraduationCap,
   FaPlus,
-  FaUserGraduate,
-  FaCalendarAlt,
 } from "react-icons/fa";
 import { useDashboard, useGroups, usePlatformGrades } from "../../Hooks/centerMgmt/useCenterMgmtQueries";
-import { ACCENT, ACCENT_HOVER, BRAND_ORANGE, field, formatMoney, MONTH_NAMES } from "./centerMgmtUtils";
+import { ACCENT, ACCENT_HOVER, field, formatMoney, MONTH_NAMES } from "./centerMgmtUtils";
 import { EmptyState, LoadingBlock, Surface, StatusBadge } from "./components/UiBits";
 
 function CollapsibleCard({ title, children, defaultOpen = false }) {
@@ -67,49 +65,6 @@ function CollapsibleCard({ title, children, defaultOpen = false }) {
     </Surface>
   );
 }
-
-const QUICK = [
-  {
-    to: "attendance",
-    label: "تسجيل الحضور",
-    desc: "مسح QR أو تسجيل يدوي",
-    icon: FaQrcode,
-    color: BRAND_ORANGE,
-    soft: "orange.50",
-  },
-  {
-    to: "groups",
-    label: "المجموعات",
-    desc: "إنشاء وإدارة المجموعات",
-    icon: FaLayerGroup,
-    color: ACCENT,
-    soft: "blue.50",
-  },
-  {
-    to: "students",
-    label: "الطلاب",
-    desc: "عرض كل طلاب السنتر",
-    icon: FaUserGraduate,
-    color: "#319795",
-    soft: "teal.50",
-  },
-  {
-    to: "subscriptions",
-    label: "الشهر المالي",
-    desc: "فتح شهر وتحديد المجددين",
-    icon: FaCalendarAlt,
-    color: "#805AD5",
-    soft: "purple.50",
-  },
-  {
-    to: "payments",
-    label: "المدفوعات",
-    desc: "تسجيل دفعات جزئية/كاملة",
-    icon: FaMoneyBillWave,
-    color: "#38A169",
-    soft: "green.50",
-  },
-];
 
 function AvailableGroupCard({ group, gradeName, onOpen }) {
   const muted = useColorModeValue("gray.500", "gray.400");
@@ -228,7 +183,6 @@ export default function CenterDashboardPage() {
   const outlineBorder = useColorModeValue("gray.200", "gray.600");
   const hoverBg = useColorModeValue("blue.50", "whiteAlpha.100");
   const titleColor = useColorModeValue("gray.900", "white");
-  const cardBg = useColorModeValue("white", "gray.800");
   const softPanel = useColorModeValue("gray.50", "whiteAlpha.50");
   const presentBg = useColorModeValue("green.50", "whiteAlpha.100");
   const absentBg = useColorModeValue("red.50", "whiteAlpha.100");
@@ -467,53 +421,6 @@ export default function CenterDashboardPage() {
             ))}
           </SimpleGrid>
         </CollapsibleCard>
-      </Box>
-
-      {/* Quick shortcuts */}
-      <Box mb={{ base: 4, md: 5 }}>
-        <Text fontWeight="black" color={titleColor} mb={3}>
-          اختصارات سريعة
-        </Text>
-        <SimpleGrid columns={{ base: 1, sm: 2, lg: 5 }} spacing={3}>
-          {QUICK.map((item) => (
-            <Button
-              key={item.to}
-              as={RouterLink}
-              to={`/center-mgmt/${item.to}`}
-              variant="outline"
-              justifyContent="flex-start"
-              h="auto"
-              py={4}
-              px={4}
-              borderRadius="2xl"
-              borderColor={outlineBorder}
-              bg={cardBg}
-              _hover={{ bg: hoverBg, borderColor: "blue.200", transform: "translateY(-1px)" }}
-            >
-              <VStack align="flex-start" spacing={2.5} w="full">
-                <Flex
-                  w={10}
-                  h={10}
-                  borderRadius="xl"
-                  bg={item.soft}
-                  _dark={{ bg: "whiteAlpha.100" }}
-                  align="center"
-                  justify="center"
-                >
-                  <Icon as={item.icon} color={item.color} boxSize={4} />
-                </Flex>
-                <Box textAlign="right">
-                  <Text fontWeight="bold" fontSize="sm">
-                    {item.label}
-                  </Text>
-                  <Text fontSize="xs" color={muted} fontWeight="normal" mt={0.5} noOfLines={2}>
-                    {item.desc}
-                  </Text>
-                </Box>
-              </VStack>
-            </Button>
-          ))}
-        </SimpleGrid>
       </Box>
 
       {/* Available groups */}

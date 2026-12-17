@@ -25,7 +25,6 @@ const SingUp = lazyPage(() => import("../pages/signup/SingUp"));
 const WelcomePage = lazyPage(() => import("../pages/signup/WelcomePage"));
 const LoginPage = lazyPage(() => import("../pages/login/LoginPage"));
 const StudentCodeLoginPage = lazyPage(() => import("../pages/login/StudentCodeLoginPage"));
-const TeacherLoginPage = lazyPage(() => import("../pages/login/TeacherLoginPage"));
 const VerifyCode = lazyPage(() => import("../pages/password/VerifyCode"));
 const ResetPassword = lazyPage(() => import("../pages/password/ResetPassword"));
 const StudentForgotPasswordPage = lazyPage(() =>
@@ -102,6 +101,8 @@ const GroupExamGradesPage = lazyPage(() => import("../pages/centerMgmt/GroupExam
 const StudentsPage = lazyPage(() => import("../pages/centerMgmt/StudentsPage"));
 const StudentDetailsPage = lazyPage(() => import("../pages/centerMgmt/StudentDetailsPage"));
 const AttendancePage = lazyPage(() => import("../pages/centerMgmt/AttendancePage"));
+const AttendanceReportsPage = lazyPage(() => import("../pages/centerMgmt/AttendanceReportsPage"));
+const CenterSettingsPage = lazyPage(() => import("../pages/centerMgmt/CenterSettingsPage"));
 const SubscriptionsPage = lazyPage(() => import("../pages/centerMgmt/SubscriptionsPage"));
 const PaymentsPage = lazyPage(() => import("../pages/centerMgmt/PaymentsPage"));
 
@@ -294,14 +295,7 @@ const AppRouter = () => {
             </ProtectedLogin>
           }
         />
-        <Route
-          path="/teacher-login"
-          element={
-            <ProtectedLogin>
-              <TeacherLoginPage />
-            </ProtectedLogin>
-          }
-        />
+        <Route path="/teacher-login" element={<Navigate to="/login" replace />} />
 
 
 
@@ -562,6 +556,7 @@ const AppRouter = () => {
           <Route path="courses" element={<AcademyTeacherCoursesPage />} />
         </Route>
 
+        <Route path="video/watch" element={<Vedio />} />
         <Route path="video/:videoId/:token?" element={<Vedio />} />
         <Route path="drive-video/:videoId/:token?" element={<DriveVideo />} />
         <Route
@@ -758,8 +753,10 @@ const AppRouter = () => {
             <Route path="students" element={<StudentsPage />} />
             <Route path="students/:studentId" element={<StudentDetailsPage />} />
             <Route path="attendance" element={<AttendancePage />} />
+            <Route path="reports" element={<AttendanceReportsPage />} />
             <Route path="subscriptions" element={<SubscriptionsPage />} />
             <Route path="payments" element={<PaymentsPage />} />
+            <Route path="settings" element={<CenterSettingsPage />} />
           </Route>
           <Route path="teacher-students/:studentId" element={<StudentReport />} />
           <Route path="platform-students" element={<PlatformStudents />} />
@@ -797,6 +794,7 @@ const AppRouter = () => {
 
         {/* Shared Routes (طالب + مدرس) */}
         <Route element={<ProtectedRoute auth={isTeacher || student} />}>
+          <Route path="video/watch" element={<Vedio />} />
           <Route path="video/:videoId/:token?" element={<Vedio />} />
           <Route path="drive-video/:videoId/:token?" element={<DriveVideo />} />
         </Route>

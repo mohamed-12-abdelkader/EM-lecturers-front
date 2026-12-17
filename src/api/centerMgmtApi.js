@@ -388,3 +388,54 @@ export async function fetchGroupAttendanceReport(groupId, params = {}) {
   );
   return unwrap(data, "فشل تحميل تقرير حضور المجموعة");
 }
+
+export async function fetchCenterSettings() {
+  const { data } = await baseUrl.get(`${API}/settings`, { headers: authHeaders() });
+  return unwrap(data, "فشل تحميل إعدادات السنتر");
+}
+
+export async function updateCenterSettings(payload) {
+  const { data } = await baseUrl.patch(`${API}/settings`, payload, {
+    headers: authHeaders("application/json"),
+  });
+  return unwrap(data, "فشل تحديث إعدادات السنتر");
+}
+
+export async function closeBillingMonth(year, month) {
+  const { data } = await baseUrl.post(
+    `${API}/billing/months/${year}/${month}/close`,
+    {},
+    { headers: authHeaders("application/json") }
+  );
+  return unwrap(data, "فشل إغلاق الشهر المالي");
+}
+
+export async function closeAndOpenNextBillingMonth(payload) {
+  const { data } = await baseUrl.post(`${API}/billing/months/close-and-open-next`, payload, {
+    headers: authHeaders("application/json"),
+  });
+  return unwrap(data, "فشل إنهاء الشهر وبدء شهر جديد");
+}
+
+export async function fetchWeeklyAttendance(params = {}) {
+  const { data } = await baseUrl.get(`${API}/attendance/weekly${buildQuery(params)}`, {
+    headers: authHeaders(),
+  });
+  return unwrap(data, "فشل تحميل الالتزام الأسبوعي");
+}
+
+export async function fetchAttendanceStats(params = {}) {
+  const { data } = await baseUrl.get(
+    `${API}/reports/attendance/stats${buildQuery(params)}`,
+    { headers: authHeaders() }
+  );
+  return unwrap(data, "فشل تحميل إحصائيات الحضور");
+}
+
+export async function fetchAttendanceRankings(params = {}) {
+  const { data } = await baseUrl.get(
+    `${API}/reports/attendance/rankings${buildQuery(params)}`,
+    { headers: authHeaders() }
+  );
+  return unwrap(data, "فشل تحميل ترتيب الطلاب");
+}

@@ -27,7 +27,7 @@ import { registerChunkLoadRecovery } from "./utils/chunkLoadRecovery.js";
 
 warmupBrandLoadingHero();
 
-// فرض العربية قبل أي رندر — مستقل عن لغة الجهاز
+// فرض العربية قبل أي رندر — مستقل عن لغة الجهاز (reload after push-prompt disable)
 forceArabicDocumentLocale();
 purgeLegacyAuthKeys();
 

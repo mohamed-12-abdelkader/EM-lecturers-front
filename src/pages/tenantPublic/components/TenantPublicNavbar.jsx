@@ -11,6 +11,7 @@ import {
 import { TL_CYAN, TL_LIME } from "../tenantLandingTheme";
 import { safeLocalGet, safeLocalSet } from "../../../utils/safeStorage";
 import { resolvePublicImageUrl } from "../../../utils/highQualityImageUrl";
+import { resolveTenantPlatformIcon } from "../../../utils/tenantBrandLogo";
 import TenantAppLink from "./TenantAppLink";
 
 const TENANT_FONT_LINK_ID = "tenant-public-arabic-fonts";
@@ -112,6 +113,8 @@ export function TenantPublicNavbar({
   brandName,
   specialty,
   tenantAvatar,
+  /** أيقونة/لوجو المنصة — لو موجودة تظهر بدل صورة المدرس */
+  brandIcon,
   loginHref = "/login",
   signupHref = "/signup",
   showSignup = true,
@@ -139,7 +142,10 @@ export function TenantPublicNavbar({
   const navMuted = chrome?.muted || "rgba(255,255,255,0.78)";
   const navBorder = chrome?.border || "rgba(255,255,255,0.15)";
   const navHover = chrome?.hoverBg || "rgba(255,255,255,0.10)";
-  const avatarSrc = resolvePublicImageUrl(tenantAvatar);
+  const platformIconSrc = resolvePublicImageUrl(brandIcon);
+  const teacherAvatarSrc = resolvePublicImageUrl(tenantAvatar);
+  const avatarSrc = platformIconSrc || teacherAvatarSrc;
+  const isPlatformIcon = Boolean(platformIconSrc);
   const showThemeToggle = canToggleTheme && !isLightChrome && chrome?.tone !== "dark";
 
   return (
@@ -185,8 +191,14 @@ export function TenantPublicNavbar({
                 <img
                   src={avatarSrc}
                   alt=""
-                  className="h-10 w-10 rounded-xl object-cover ring-2 transition-transform duration-300 group-hover:scale-[1.03]"
-                  style={{ boxShadow: `0 0 0 2px ${isLightChrome ? "rgba(15,23,42,0.08)" : "rgba(255,255,255,0.25)"}` }}
+                  className={`rounded-xl transition-transform duration-300 group-hover:scale-[1.03] ${
+                    isPlatformIcon
+                      ? "h-11 w-[3.35rem] object-contain bg-white p-1 ring-2 sm:h-12 sm:w-14"
+                      : "h-10 w-10 object-cover ring-2"
+                  }`}
+                  style={{
+                    boxShadow: `0 0 0 2px ${isLightChrome ? "rgba(15,23,42,0.08)" : "rgba(255,255,255,0.25)"}`,
+                  }}
                 />
               ) : (
                 <span
@@ -420,6 +432,7 @@ export function TenantPublicNavbarShell({
       <TenantPublicNavbar
         brandName={brandName}
         specialty={specialty}
+        brandIcon={resolveTenantPlatformIcon(tenant)}
         tenantAvatar={tenant?.avatar_url}
         loginHref={loginHref}
         signupHref={signupHref}

@@ -1,11 +1,23 @@
 /**
- * لوجو/أيقونة منصة المدرس — نفس أولوية SEO (favicon ثم صورة البراند).
+ * أيقونة المنصة فقط (من غير صورة المدرس) — للنافبار والـ PWA.
  */
-export function resolveTenantBrandLogo(tenant, teacher) {
+export function resolveTenantPlatformIcon(tenant) {
   return (
     tenant?.favicon_url ||
     tenant?.icon_url ||
     tenant?.logo_url ||
+    tenant?.brand_logo_url ||
+    tenant?.brandLogoUrl ||
+    null
+  );
+}
+
+/**
+ * لوجو/أيقونة منصة المدرس — نفس أولوية SEO (favicon ثم صورة البراند).
+ */
+export function resolveTenantBrandLogo(tenant, teacher) {
+  return (
+    resolveTenantPlatformIcon(tenant) ||
     tenant?.avatar_url ||
     teacher?.avatar ||
     teacher?.image ||

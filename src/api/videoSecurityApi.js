@@ -108,6 +108,11 @@ function normalizePlaybackPayload(data, legacyUrl) {
   };
 }
 
+/** بناء كائن تشغيل من رابط مباشر (يوتيوب / درايف / باني / mp4) بدون API */
+export function buildPlaybackFromMediaUrl(url) {
+  return normalizePlaybackPayload({}, url);
+}
+
 /**
  * يحاول endpoint الأمان أولاً ثم يرجع للـ API الحالي.
  */

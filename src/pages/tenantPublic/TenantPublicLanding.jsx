@@ -23,6 +23,7 @@ import {
   TL_BORDER,
   getTenantThemeCssVars,
 } from "./tenantLandingTheme";
+import { resolveTenantPlatformIcon } from "../../utils/tenantBrandLogo";
 import {
   TenantPublicNavbar,
   useTenantPublicTheme,
@@ -484,6 +485,7 @@ export default function TenantPublicLanding({ subdomain }) {
     onPlayFreeLecture: setActiveFreeLecture,
     stats: heroStats,
     testimonials: displayTestimonials,
+    highlights: heroHighlights,
     signupHref,
     loginHref,
     whatsappHref,
@@ -547,6 +549,7 @@ export default function TenantPublicLanding({ subdomain }) {
       <TenantPublicNavbar
         brandName={brandName}
         specialty={specialty}
+        brandIcon={resolveTenantPlatformIcon(tenant)}
         tenantAvatar={tenant.avatar_url}
         loginHref={loginHref}
         signupHref={signupHref || loginHref}
@@ -580,6 +583,8 @@ export default function TenantPublicLanding({ subdomain }) {
           showFreeVideos={showFreeLectures}
           teacherImageUrl={teacherPortraitUrl}
           stats={heroStats}
+          hideSignup={hideSignup}
+          isDark={pageIsDark}
         />
 
         <TenantProBentoWall

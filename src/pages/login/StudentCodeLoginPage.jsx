@@ -23,7 +23,6 @@ import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
 import { FiHash, FiCheckCircle } from "react-icons/fi";
-import { PiChalkboardTeacherBold } from "react-icons/pi";
 import baseUrl from "../../api/baseUrl";
 import {
   ensureTenantAuthContext,
@@ -352,26 +351,6 @@ export default function StudentCodeLoginPage() {
                   دخول للمنصة
                 </Button>
 
-                <Button
-                  type="button"
-                  as={Link}
-                  to="/teacher-login"
-                  size="lg"
-                  h="52px"
-                  borderRadius="xl"
-                  variant="outline"
-                  borderColor="blue.300"
-                  color="blue.600"
-                  leftIcon={<Icon as={PiChalkboardTeacherBold} boxSize={5} />}
-                  _hover={{ bg: "blue.50", borderColor: "blue.400" }}
-                  _dark={{
-                    color: "blue.200",
-                    borderColor: "blue.500",
-                    _hover: { bg: "whiteAlpha.100" },
-                  }}
-                >
-                  تسجيل الدخول كمدرس
-                </Button>
               </VStack>
             </Box>
 

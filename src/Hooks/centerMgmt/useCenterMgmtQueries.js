@@ -47,6 +47,10 @@ export const centerMgmtKeys = {
     params,
   ],
   payments: (params) => [...centerMgmtKeys.all, "payments", params],
+  settings: () => [...centerMgmtKeys.all, "settings"],
+  weeklyAttendance: (params) => [...centerMgmtKeys.all, "weekly-attendance", params],
+  attendanceStats: (params) => [...centerMgmtKeys.all, "attendance-stats", params],
+  attendanceRankings: (params) => [...centerMgmtKeys.all, "attendance-rankings", params],
 };
 
 function invalidateCore(qc) {
@@ -261,6 +265,37 @@ export function useStudentMutations() {
   };
 }
 
+export function useCenterSettings() {
+  return useQuery({
+    queryKey: centerMgmtKeys.settings(),
+    queryFn: api.fetchCenterSettings,
+  });
+}
+
+export function useWeeklyAttendance(params = {}, enabled = true) {
+  return useQuery({
+    queryKey: centerMgmtKeys.weeklyAttendance(params),
+    queryFn: () => api.fetchWeeklyAttendance(params),
+    enabled,
+  });
+}
+
+export function useAttendanceStats(params = {}, enabled = true) {
+  return useQuery({
+    queryKey: centerMgmtKeys.attendanceStats(params),
+    queryFn: () => api.fetchAttendanceStats(params),
+    enabled,
+  });
+}
+
+export function useAttendanceRankings(params = {}, enabled = true) {
+  return useQuery({
+    queryKey: centerMgmtKeys.attendanceRankings(params),
+    queryFn: () => api.fetchAttendanceRankings(params),
+    enabled,
+  });
+}
+
 export function useAttendanceMutations() {
   const qc = useQueryClient();
   const invalidate = () => {
@@ -269,6 +304,9 @@ export function useAttendanceMutations() {
     qc.invalidateQueries({ queryKey: [...centerMgmtKeys.all, "student-attendance"] });
     qc.invalidateQueries({ queryKey: [...centerMgmtKeys.all, "student-attendance-report"] });
     qc.invalidateQueries({ queryKey: [...centerMgmtKeys.all, "group-attendance-report"] });
+    qc.invalidateQueries({ queryKey: [...centerMgmtKeys.all, "weekly-attendance"] });
+    qc.invalidateQueries({ queryKey: [...centerMgmtKeys.all, "attendance-stats"] });
+    qc.invalidateQueries({ queryKey: [...centerMgmtKeys.all, "attendance-rankings"] });
   };
 
   return {
@@ -287,6 +325,20 @@ export function useAttendanceMutations() {
   };
 }
 
+export function useSettingsMutations() {
+  const qc = useQueryClient();
+  return {
+    updateSettings: useMutation({
+      mutationFn: api.updateCenterSettings,
+      onSuccess: () => {
+        qc.invalidateQueries({ queryKey: centerMgmtKeys.settings() });
+        qc.invalidateQueries({ queryKey: [...centerMgmtKeys.all, "dashboard"] });
+        qc.invalidateQueries({ queryKey: [...centerMgmtKeys.all, "weekly-attendance"] });
+      },
+    }),
+  };
+}
+
 export function useBillingMutations() {
   const qc = useQueryClient();
   const invalidate = () => {
@@ -299,6 +351,14 @@ export function useBillingMutations() {
   return {
     openMonth: useMutation({
       mutationFn: api.openBillingMonth,
+      onSuccess: invalidate,
+    }),
+    closeMonth: useMutation({
+      mutationFn: ({ year, month }) => api.closeBillingMonth(year, month),
+      onSuccess: invalidate,
+    }),
+    closeAndOpenNext: useMutation({
+      mutationFn: api.closeAndOpenNextBillingMonth,
       onSuccess: invalidate,
     }),
     updateSubscription: useMutation({

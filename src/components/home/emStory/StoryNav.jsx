@@ -10,6 +10,7 @@ const LINKS = [
   { href: "#day-after", label: "يومك بعد EM" },
   { href: "#ecosystem", label: "المنصة" },
   { href: "#proof", label: "قصص حقيقية" },
+  { href: "#pricing", label: "الباقات" },
 ];
 
 export default function StoryNav() {

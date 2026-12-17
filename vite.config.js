@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import tenantSeoPlugin from "./vite-plugin-tenant-seo.mjs";
+import tenantPwaManifestPlugin from "./vite-plugin-tenant-pwa-manifest.mjs";
 import { drivePdfProxyPlugin } from "./vite-plugin-drive-pdf.mjs";
 
 /**
@@ -191,6 +192,10 @@ export default defineConfig(({ mode }) => {
       emitAppVersionJson(appBuildId),
       drivePdfProxyPlugin(),
       tenantSeoPlugin({
+        apiBase: proxyTarget,
+        rootDomain: env.VITE_TENANT_ROOT_DOMAIN || "",
+      }),
+      tenantPwaManifestPlugin({
         apiBase: proxyTarget,
         rootDomain: env.VITE_TENANT_ROOT_DOMAIN || "",
       }),

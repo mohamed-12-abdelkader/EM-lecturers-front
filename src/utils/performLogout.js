@@ -7,7 +7,6 @@ const LOGOUT_SERVER_TIMEOUT_MS = 2500;
 
 function resolveLogoutLoginPath(user) {
   const role = String(user?.role || "").toLowerCase();
-  if (role === "teacher") return "/teacher-login";
   return "/login";
 }
 

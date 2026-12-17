@@ -22,6 +22,7 @@ import {
   Input as ChakraInput,
 } from "@chakra-ui/react";
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import {
   FiEdit,
   FiTrash2,
@@ -30,7 +31,7 @@ import {
   FiPlayCircle,
 } from "react-icons/fi";
 import baseUrl from "../../api/baseUrl";
-import MeetingRecordingPlayerModal from "./MeetingRecordingPlayerModal";
+import { getRecordingWatchPath } from "../../utils/recordingWatchPath";
 
 const STREAM_REDIRECT_URL = import.meta.env.VITE_STREAM_REDIRECT_URL;
 
@@ -51,19 +52,24 @@ const fetchStreams = async ({ queryKey }) => {
 };
 
 const StreamList = () => {
+  const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [courseId, setCourseId] = useState("");
   const [selectedStream, setSelectedStream] = useState(null);
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [updateTitle, setUpdateTitle] = useState("");
-  const [recordingModal, setRecordingModal] = useState({
-    open: false,
-    url: "",
-    title: "",
-  });
   const limit = 10;
   const toast = useToast();
+
+  const openRecording = (stream) => {
+    const path = getRecordingWatchPath(
+      stream?.egress_url,
+      stream?.title || "تسجيل المحاضرة",
+    );
+    if (path === "#") return;
+    navigate(path);
+  };
 
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ["meetingsAdminList", { page, limit, courseId }],
@@ -208,13 +214,7 @@ const StreamList = () => {
                     leftIcon={<FiPlayCircle />}
                     size="sm"
                     colorScheme="purple"
-                    onClick={() =>
-                      setRecordingModal({
-                        open: true,
-                        url: stream.egress_url,
-                        title: stream.title || "تسجيل المحاضرة",
-                      })
-                    }
+                    onClick={() => openRecording(stream)}
                   >
                     مشاهدة التسجيل
                   </Button>
@@ -336,12 +336,6 @@ const StreamList = () => {
         </ModalContent>
       </Modal>
 
-      <MeetingRecordingPlayerModal
-        isOpen={recordingModal.open}
-        onClose={() => setRecordingModal({ open: false, url: "", title: "" })}
-        videoUrl={recordingModal.url}
-        title={recordingModal.title}
-      />
     </Box>
   );
 };

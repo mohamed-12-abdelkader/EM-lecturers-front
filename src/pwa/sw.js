@@ -21,6 +21,7 @@ const DEFAULT_ICON = "/icons/icon-192.png";
 const OFFLINE_URL = "/offline.html";
 const TENANT_PWA_BRANDING_CACHE = "em-tenant-pwa-branding-v1";
 const TENANT_PWA_BRANDING_URL = "/__em_tenant_pwa_branding__.json";
+const TENANT_PWA_ICON_PATH = "/__em_tenant_pwa_icon__.png";
 
 self.__WB_DISABLE_DEV_LOGS = true;
 
@@ -133,11 +134,48 @@ function buildTenantManifest(branding, origin) {
   };
 }
 
+function tenantFromManifestRequest(request) {
+  try {
+    const url = new URL(request.url);
+    const q = url.searchParams.get("tenant");
+    if (q && q !== "app") return String(q).toLowerCase();
+  } catch {
+    /* ignore */
+  }
+  return "";
+}
+
 async function respondWithTenantManifest(request) {
   const url = new URL(request.url);
   const origin = url.origin;
-  const branding = await readTenantPwaBranding();
-  if (branding?.name || branding?.iconUrl) {
+  let branding = await readTenantPwaBranding();
+  const tenantHint = tenantFromManifestRequest(request);
+
+  // لو مفيش براندنج متخزّن لكن الطلب من منصة مدرس — متنزلش باسم الشركة الأم
+  if ((!branding?.name && !branding?.iconUrl) && tenantHint) {
+    branding = {
+      subdomain: tenantHint,
+      name: tenantHint.replace(/[-_]+/g, " "),
+      shortName: shortAppName(tenantHint.replace(/[-_]+/g, " ")),
+      iconUrl: null,
+    };
+  }
+
+  if (branding?.name || branding?.iconUrl || branding?.subdomain) {
+    // فضّل الأيقونة المخزّنة على نفس الأصل إن وُجدت
+    try {
+      const cache = await caches.open(TENANT_PWA_BRANDING_CACHE);
+      const iconHit = await cache.match(TENANT_PWA_ICON_PATH);
+      if (iconHit) {
+        branding = {
+          ...branding,
+          iconUrl: `${origin}${TENANT_PWA_ICON_PATH}`,
+        };
+      }
+    } catch {
+      /* ignore */
+    }
+
     const manifest = buildTenantManifest(branding, origin);
     return new Response(JSON.stringify(manifest), {
       status: 200,
@@ -147,21 +185,8 @@ async function respondWithTenantManifest(request) {
       },
     });
   }
-  try {
-    const network = await fetch(`${origin}/manifest.webmanifest`, { cache: "no-store" });
-    if (network.ok) {
-      const body = await network.text();
-      return new Response(body, {
-        status: 200,
-        headers: {
-          "Content-Type": "application/manifest+json; charset=utf-8",
-          "Cache-Control": "no-store",
-        },
-      });
-    }
-  } catch {
-    /* fall through */
-  }
+
+  // نطاق الشركة الأم فقط — الملف الثابت
   return fetch(request);
 }
 
@@ -169,6 +194,26 @@ async function respondWithTenantManifest(request) {
 registerRoute(
   ({ url }) => url.pathname === "/manifest.webmanifest",
   ({ request }) => respondWithTenantManifest(request),
+  "GET",
+);
+
+/* أيقونة المنصة من الكاش (نفس الأصل) */
+registerRoute(
+  ({ url }) => url.pathname === TENANT_PWA_ICON_PATH,
+  async () => {
+    try {
+      const cache = await caches.open(TENANT_PWA_BRANDING_CACHE);
+      const hit = await cache.match(TENANT_PWA_ICON_PATH);
+      if (hit) return hit;
+    } catch {
+      /* ignore */
+    }
+    try {
+      return await fetch(`${self.location.origin}${DEFAULT_ICON}`, { cache: "force-cache" });
+    } catch {
+      return new Response("", { status: 404 });
+    }
+  },
   "GET",
 );
 
@@ -185,7 +230,16 @@ self.addEventListener("message", (event) => {
     return;
   }
   if (data.type === "SET_TENANT_PWA_BRANDING" && data.branding) {
-    event.waitUntil(writeTenantPwaBranding(data.branding));
+    event.waitUntil(
+      (async () => {
+        await writeTenantPwaBranding(data.branding);
+        try {
+          event.ports?.[0]?.postMessage({ ok: true });
+        } catch {
+          /* ignore */
+        }
+      })(),
+    );
   }
 });
 

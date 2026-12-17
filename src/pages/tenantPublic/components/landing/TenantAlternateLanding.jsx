@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   FaArrowLeft,
   FaBookOpen,
@@ -19,6 +19,21 @@ import {
 import { getCardImageUrl } from "../../../../utils/highQualityImageUrl";
 import TenantAppLink from "../TenantAppLink";
 import { getLandingDesign } from "../../tenantLandingDesigns";
+import MobileBleedHero from "./MobileBleedHero";
+
+function useIsDesktop(minWidth = 768) {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== "undefined" ? window.matchMedia(`(min-width: ${minWidth}px)`).matches : true,
+  );
+  useEffect(() => {
+    const media = window.matchMedia(`(min-width: ${minWidth}px)`);
+    const onChange = () => setIsDesktop(media.matches);
+    onChange();
+    media.addEventListener?.("change", onChange);
+    return () => media.removeEventListener?.("change", onChange);
+  }, [minWidth]);
+  return isDesktop;
+}
 
 const DEFAULT_JOURNEY = [
   {
@@ -765,6 +780,26 @@ function HeroNavy({ design, model }) {
 }
 
 function HeroSection({ design, model }) {
+  const isDesktop = useIsDesktop(768);
+
+  if (!isDesktop) {
+    return (
+      <MobileBleedHero
+        design={design}
+        teacherName={model.teacherName}
+        specialty={model.specialty}
+        heroTitle={model.heroTitle}
+        heroTagline={model.heroTagline}
+        bioText={model.bioText}
+        highlights={model.highlights}
+        imageUrl={model.teacherPortraitUrl}
+        signupHref={model.signupHref}
+        loginHref={model.loginHref}
+        hideSignup={model.hideSignup || !model.signupHref}
+      />
+    );
+  }
+
   if (design.id === "ember") return <HeroEmber design={design} model={model} />;
   if (design.id === "sky") return <HeroSky design={design} model={model} />;
   return <HeroNavy design={design} model={model} />;

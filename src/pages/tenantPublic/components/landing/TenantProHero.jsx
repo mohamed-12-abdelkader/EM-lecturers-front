@@ -21,9 +21,12 @@ import {
   tlContainer,
 } from "../../tenantLandingTheme";
 import TenantAppLink from "../TenantAppLink";
+import MobileBleedHero from "./MobileBleedHero";
+import { TL_LIME, TL_NAVY, TL_NAVY_SOFT, TL_TAGLINE } from "../../tenantLandingTheme";
 
 const EASE = [0.22, 1, 0.36, 1];
 const BLUE_500 = "#3182CE";
+const BLUE_SOFT = "#63B3ED";
 
 /* ─── Subject theme ─────────────────────────────────────────── */
 
@@ -866,15 +869,17 @@ export default function TenantProHero({
   specialty,
   teacherName,
   heroTitle,
-  bioText: _bioText,
+  bioText = "",
   tagline,
-  highlights: _highlights = [],
+  highlights = [],
   signupHref,
   loginHref,
   whatsappHref,
   showFreeVideos = true,
   teacherImageUrl,
   stats = [],
+  hideSignup = false,
+  isDark = true,
 }) {
   const sectionRef = useRef(null);
   const reduceMotion = useReducedMotion();
@@ -901,6 +906,46 @@ export default function TenantProHero({
     [specialty, teacherName, heroTitle, tagline, signupHref, loginHref, whatsappHref, showFreeVideos, stats],
   );
 
+  if (!isDesktop) {
+    return (
+      <MobileBleedHero
+        teacherName={teacherName}
+        specialty={specialty}
+        heroTitle={heroTitle}
+        heroTagline={tagline}
+        bioText={bioText}
+        highlights={highlights}
+        imageUrl={teacherImageUrl}
+        signupHref={signupHref}
+        loginHref={loginHref}
+        hideSignup={hideSignup || !signupHref}
+        colors={
+          isDark
+            ? {
+                bg: TL_NAVY,
+                bgDeep: TL_NAVY_SOFT,
+                fg: "#F8FAFC",
+                muted: TL_TAGLINE,
+                accent: TL_LIME,
+                cta: BLUE_500,
+                ctaFg: "#FFFFFF",
+                isDark: true,
+              }
+            : {
+                bg: "#F4F7FB",
+                bgDeep: "#E8EEF6",
+                fg: "#0F172A",
+                muted: "#64748B",
+                accent: BLUE_SOFT,
+                cta: BLUE_500,
+                ctaFg: "#FFFFFF",
+                isDark: false,
+              }
+        }
+      />
+    );
+  }
+
   return (
     <section
       id="home"
@@ -917,39 +962,21 @@ export default function TenantProHero({
         aria-hidden
       />
 
-      {!isDesktop ? (
-        <div className="relative z-[2] pb-10 pt-32 sm:pt-28">
-          <motion.div className={`relative ${tlContainer}`} style={{ y: imgY }}>
-            <TeacherHeroAvatar
-              src={teacherImageUrl}
-              alt={teacherName}
-              specialty={specialty}
-              reduceMotion={reduceMotion}
-              sizeClass="h-[260px] w-[260px] sm:h-[300px] sm:w-[300px]"
-            />
-          </motion.div>
+      <div className={`${tlContainer} relative z-[2] grid min-h-[min(90vh,760px)] items-center gap-10 py-24 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8 xl:gap-12`}>
+        <motion.div className="relative max-w-xl" style={{ y: copyY }}>
+          <HeroCopy {...copyProps} />
+        </motion.div>
 
-          <motion.div className={`relative z-[2] mt-10 ${tlContainer}`} style={{ y: copyY }}>
-            <HeroCopy {...copyProps} compact />
-          </motion.div>
-        </div>
-      ) : (
-        <div className={`${tlContainer} relative z-[2] grid min-h-[min(90vh,760px)] items-center gap-10 py-24 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8 xl:gap-12`}>
-          <motion.div className="relative max-w-xl" style={{ y: copyY }}>
-            <HeroCopy {...copyProps} />
-          </motion.div>
-
-          <motion.div className="relative flex w-full justify-center lg:justify-end" style={{ y: imgY }}>
-            <TeacherHeroAvatar
-              src={teacherImageUrl}
-              alt={teacherName}
-              specialty={specialty}
-              reduceMotion={reduceMotion}
-              sizeClass="h-[360px] w-[360px] xl:h-[420px] xl:w-[420px]"
-            />
-          </motion.div>
-        </div>
-      )}
+        <motion.div className="relative flex w-full justify-center lg:justify-end" style={{ y: imgY }}>
+          <TeacherHeroAvatar
+            src={teacherImageUrl}
+            alt={teacherName}
+            specialty={specialty}
+            reduceMotion={reduceMotion}
+            sizeClass="h-[360px] w-[360px] xl:h-[420px] xl:w-[420px]"
+          />
+        </motion.div>
+      </div>
     </section>
   );
 }

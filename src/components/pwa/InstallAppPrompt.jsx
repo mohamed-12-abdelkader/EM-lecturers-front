@@ -66,8 +66,13 @@ function readTenantBrand(subdomain) {
 }
 
 export default function InstallAppPrompt() {
-  const { canShowInstallButton, canInstallNative, isIos, promptInstall } =
-    usePWAInstall();
+  const {
+    canShowInstallButton,
+    canInstallNative,
+    isIos,
+    isInstalled,
+    promptInstall,
+  } = usePWAInstall();
   const [open, setOpen] = useState(false);
   const [iosOpen, setIosOpen] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(false);
@@ -94,23 +99,32 @@ export default function InstallAppPrompt() {
     return () => window.removeEventListener("pwa:tenant-manifest-ready", onReady);
   }, [tenantSubdomain]);
 
+  // لو التطبيق متثبت — اقفل الموديل فوراً ومتظهرش
+  useEffect(() => {
+    if (isInstalled || !canShowInstallButton) {
+      setOpen(false);
+      setIosOpen(false);
+      setDesktopOpen(false);
+    }
+  }, [isInstalled, canShowInstallButton]);
+
   useEffect(() => {
     if (!tenantSubdomain) return undefined;
-    if (!canShowInstallButton) return undefined;
+    if (!canShowInstallButton || isInstalled) return undefined;
     if (isInCooldown(tenantSubdomain)) return undefined;
     if (!manifestReady) return undefined;
 
     const timer = setTimeout(() => setOpen(true), AUTO_SHOW_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [tenantSubdomain, canShowInstallButton, manifestReady]);
+  }, [tenantSubdomain, canShowInstallButton, isInstalled, manifestReady]);
 
   useEffect(() => {
     const onOpen = () => {
-      if (canShowInstallButton) setOpen(true);
+      if (canShowInstallButton && !isInstalled) setOpen(true);
     };
     window.addEventListener(OPEN_INSTALL_PROMPT_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_INSTALL_PROMPT_EVENT, onOpen);
-  }, [canShowInstallButton]);
+  }, [canShowInstallButton, isInstalled]);
 
   const dismiss = () => {
     safeLocalSet(dismissKey(tenantSubdomain), String(Date.now()));
@@ -118,7 +132,15 @@ export default function InstallAppPrompt() {
   };
 
   const handleInstall = async () => {
-    if (busy) return;
+    if (busy || isInstalled) return;
+
+    // آيفون: مفيش beforeinstallprompt — افتح دليل الشاشة الرئيسية
+    if (isIos && !canInstallNative) {
+      setOpen(false);
+      setIosOpen(true);
+      return;
+    }
+
     if (canInstallNative) {
       setBusy(true);
       try {
@@ -130,15 +152,17 @@ export default function InstallAppPrompt() {
       }
       return;
     }
+
     setOpen(false);
-    if (isIos) setIosOpen(true);
-    else setDesktopOpen(true);
+    setDesktopOpen(true);
   };
 
-  const shouldRender = open && canShowInstallButton;
+  const shouldRender = open && canShowInstallButton && !isInstalled;
   const appName = brand.name || "المنصة";
   const logoSrc = brand.logo || "/icons/icon-192.png";
-  const ctaLabel = `تنزيل منصة ${appName}`;
+  const ctaLabel = isIos
+    ? `أضف منصة ${appName} للشاشة الرئيسية`
+    : `تنزيل منصة ${appName}`;
   const description =
     brand.description ||
     `ثبّت منصة ${appName} على جهازك وافتحها مباشرة من الشاشة الرئيسية كتطبيق مستقل — أسرع وأسهل في المتابعة.`;
@@ -243,6 +267,7 @@ export default function InstallAppPrompt() {
         isOpen={iosOpen}
         onClose={() => setIosOpen(false)}
         appName={appName}
+        onCompleted={dismiss}
       />
       <DesktopInstallGuideModal
         isOpen={desktopOpen}

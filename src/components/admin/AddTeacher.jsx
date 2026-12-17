@@ -1739,7 +1739,7 @@ const AddTeacher = ({ publicMode = false }) => {
         resetForm();
         if (platformUrl) {
           window.setTimeout(() => {
-            window.location.href = `${platformUrl.replace(/\/$/, "")}/teacher-login`;
+            window.location.href = `${platformUrl.replace(/\/$/, "")}/login`;
           }, 1800);
         }
         return;

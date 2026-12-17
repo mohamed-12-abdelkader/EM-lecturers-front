@@ -104,7 +104,47 @@ export default function SubscriptionsPage() {
   const { data, isLoading } = useBillingMonth(year, month, params);
   const items = data?.subscriptions || [];
   const summary = data?.summary || {};
-  const { openMonth, updateSubscription, bulkUpdate } = useBillingMutations();
+  const { openMonth, updateSubscription, bulkUpdate, closeAndOpenNext, closeMonth } =
+    useBillingMutations();
+  const billingMonth = data?.billing_month;
+  const isMonthClosed = billingMonth?.status === "closed";
+
+  const handleCloseAndOpenNext = async () => {
+    const ok = window.confirm(
+      `هل تريد إنهاء شهر ${MONTH_NAMES[Number(month)]} ${year} وبدء الشهر التالي؟\nسيتم الاحتفاظ بكل المدفوعات السابقة وإنشاء مستحقات جديدة.`
+    );
+    if (!ok) return;
+    try {
+      const result = await closeAndOpenNext.mutateAsync({
+        year: Number(year),
+        month: Number(month),
+        default_status: "unpaid",
+      });
+      const next = result?.opened_month?.billing_month;
+      toast({
+        title: "تم إنهاء الشهر وبدء شهر جديد",
+        status: "success",
+        duration: 2800,
+      });
+      if (next?.month && next?.year) {
+        setMonth(String(next.month));
+        setYear(String(next.year));
+      }
+    } catch (err) {
+      toast({ title: apiErrorMessage(err), status: "error", duration: 3500 });
+    }
+  };
+
+  const handleCloseOnly = async () => {
+    const ok = window.confirm(`إغلاق شهر ${MONTH_NAMES[Number(month)]} ${year} بدون فتح شهر جديد؟`);
+    if (!ok) return;
+    try {
+      await closeMonth.mutateAsync({ year: Number(year), month: Number(month) });
+      toast({ title: "تم إغلاق الشهر المالي", status: "success", duration: 2200 });
+    } catch (err) {
+      toast({ title: apiErrorMessage(err), status: "error", duration: 3500 });
+    }
+  };
 
   const handleOpenMonth = async () => {
     try {
@@ -205,15 +245,44 @@ export default function SubscriptionsPage() {
     <>
       <PageHeader
         title="الشهر المالي"
-        description="افتح شهراً، حدّد من جددوا، وعدّل حالات الدفع الجزئي والإعفاء."
+        description="افتح شهراً، حدّد من جددوا، وعدّل حالات الدفع الجزئي والإعفاء. يمكن إنهاء الشهر وبدء شهر جديد مع حفظ السجلات السابقة."
         actions={
           <>
+            {!isMonthClosed ? (
+              <>
+                <Button
+                  variant="outline"
+                  colorScheme="orange"
+                  borderRadius="xl"
+                  onClick={handleCloseAndOpenNext}
+                  isLoading={closeAndOpenNext.isPending}
+                  size={{ base: "sm", md: "md" }}
+                >
+                  إنهاء الشهر وبدء شهر جديد
+                </Button>
+                <Button
+                  variant="ghost"
+                  colorScheme="red"
+                  borderRadius="xl"
+                  onClick={handleCloseOnly}
+                  isLoading={closeMonth.isPending}
+                  size={{ base: "sm", md: "md" }}
+                >
+                  إغلاق الشهر فقط
+                </Button>
+              </>
+            ) : (
+              <Text fontSize="sm" color="red.400" fontWeight="bold" alignSelf="center">
+                هذا الشهر مغلق للمراجعة فقط
+              </Text>
+            )}
             <Button
               leftIcon={<FaSave />}
               variant="outline"
               borderRadius="xl"
               onClick={handleBulkSave}
               isLoading={bulkUpdate.isPending}
+              isDisabled={isMonthClosed}
               size={{ base: "sm", md: "md" }}
             >
               حفظ التحديد الجماعي

@@ -1,8 +1,8 @@
 /**
  * usePWAInstall — reusable hook for Progressive Web App install flows.
  *
- * Shows the install CTA whenever the app is NOT already running as installed PWA.
- * Native prompt is used when available; otherwise a guide modal is shown.
+ * Shows the install CTA only when the app is NOT already installed / running standalone.
+ * Native prompt is used when available; otherwise a guide modal is shown (iOS A2HS).
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -11,15 +11,46 @@ import { isTenantPwaInstallPromptDisabled } from "../../utils/tenantPwaManifest"
 
 const INSTALLED_KEY = "pwa_app_installed";
 
+function readInstalledFlag() {
+  try {
+    return localStorage.getItem(INSTALLED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeInstalledFlag() {
+  try {
+    localStorage.setItem(INSTALLED_KEY, "1");
+  } catch {
+    // ignore
+  }
+}
+
 /** True when the app is already running as an installed PWA */
 export function isRunningStandalone() {
   if (typeof window === "undefined") return false;
   const displayStandalone = window.matchMedia?.(
     "(display-mode: standalone)",
   )?.matches;
+  const displayMinimal = window.matchMedia?.(
+    "(display-mode: minimal-ui)",
+  )?.matches;
   const iosStandalone = window.navigator?.standalone === true;
   const twa = document.referrer?.startsWith("android-app://");
-  return Boolean(displayStandalone || iosStandalone || twa);
+  return Boolean(displayStandalone || displayMinimal || iosStandalone || twa);
+}
+
+/** Chromium: هل التطبيق مثبت فعلياً حتى لو الصفحة مفتوحة من المتصفح؟ */
+export async function hasInstalledRelatedPwa() {
+  if (typeof navigator === "undefined") return false;
+  if (typeof navigator.getInstalledRelatedApps !== "function") return false;
+  try {
+    const apps = await navigator.getInstalledRelatedApps();
+    return Array.isArray(apps) && apps.length > 0;
+  } catch {
+    return false;
+  }
 }
 
 /** iPhone / iPad (including iPadOS desktop UA) */
@@ -34,12 +65,12 @@ export function isIosDevice() {
   return iOS || iPadOs;
 }
 
-/** Safari on iOS */
+/** Safari on iOS (Add to Home Screen works reliably here) */
 export function isIosSafari() {
   if (!isIosDevice()) return false;
   const ua = navigator.userAgent || "";
   const isWebkit = /WebKit/i.test(ua);
-  const isOtherBrowser = /CriOS|FxiOS|OPiOS|EdgiOS|Chrome|Android/i.test(ua);
+  const isOtherBrowser = /CriOS|FxiOS|OPiOS|EdgiOS/i.test(ua);
   return isWebkit && !isOtherBrowser;
 }
 
@@ -50,7 +81,7 @@ export async function ensurePwaServiceWorker() {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
     return null;
   }
-  // في التطوير لا يوجد SW حقيقي — /sw.js يقدّم منظّف الكاش فقط (لا تسجّله من التطبيق)
+  // في التطوير لا يوجد SW حقيقي — /sw.js يقدّم منظّف الكاش فقط
   if (import.meta.env.DEV) return null;
   try {
     const registration = await navigator.serviceWorker.register("/sw.js", {
@@ -67,10 +98,10 @@ export default function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [isInstalled, setIsInstalled] = useState(() => {
     if (typeof window === "undefined") return false;
-    // Only trust live standalone mode — localStorage alone used to hide the button forever
-    return isRunningStandalone();
+    return isRunningStandalone() || readInstalledFlag();
   });
   const [isIos, setIsIos] = useState(false);
+  const [isSafari, setIsSafari] = useState(false);
   const [canInstallNative, setCanInstallNative] = useState(false);
   const [isReady, setIsReady] = useState(false);
 
@@ -82,15 +113,12 @@ export default function usePWAInstall() {
       setIsInstalled(true);
       setDeferredPrompt(null);
       setCanInstallNative(false);
-      try {
-        localStorage.setItem(INSTALLED_KEY, "1");
-      } catch {
-        // ignore
-      }
+      writeInstalledFlag();
     };
 
     const ios = isIosDevice();
     setIsIos(ios);
+    setIsSafari(isIosSafari());
 
     if (isRunningStandalone()) {
       markInstalled();
@@ -100,20 +128,22 @@ export default function usePWAInstall() {
       };
     }
 
-    // Clear stale flag from older sessions that hid the button incorrectly
-    try {
-      if (localStorage.getItem(INSTALLED_KEY) === "1" && !isRunningStandalone()) {
-        localStorage.removeItem(INSTALLED_KEY);
-      }
-    } catch {
-      // ignore
+    // لو سبق التثبيت (appinstalled) — متظهرش الموديل تاني حتى لو فتح من التاب
+    if (readInstalledFlag()) {
+      setIsInstalled(true);
     }
 
     ensurePwaServiceWorker();
 
+    hasInstalledRelatedPwa().then((related) => {
+      if (!cancelled && related) markInstalled();
+    });
+
     const onBeforeInstallPrompt = (event) => {
       event.preventDefault();
       if (cancelled) return;
+      // لو متثبت فعلاً، متخزنش البرومبت
+      if (isRunningStandalone() || readInstalledFlag()) return;
       setDeferredPrompt(event);
       setCanInstallNative(true);
     };
@@ -125,11 +155,13 @@ export default function usePWAInstall() {
     window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
     window.addEventListener("appinstalled", onAppInstalled);
 
-    const media = window.matchMedia?.("(display-mode: standalone)");
+    const mediaStandalone = window.matchMedia?.("(display-mode: standalone)");
+    const mediaMinimal = window.matchMedia?.("(display-mode: minimal-ui)");
     const onDisplayModeChange = (e) => {
       if (e.matches) markInstalled();
     };
-    media?.addEventListener?.("change", onDisplayModeChange);
+    mediaStandalone?.addEventListener?.("change", onDisplayModeChange);
+    mediaMinimal?.addEventListener?.("change", onDisplayModeChange);
 
     setIsReady(true);
 
@@ -137,7 +169,8 @@ export default function usePWAInstall() {
       cancelled = true;
       window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
       window.removeEventListener("appinstalled", onAppInstalled);
-      media?.removeEventListener?.("change", onDisplayModeChange);
+      mediaStandalone?.removeEventListener?.("change", onDisplayModeChange);
+      mediaMinimal?.removeEventListener?.("change", onDisplayModeChange);
     };
   }, []);
 
@@ -155,11 +188,7 @@ export default function usePWAInstall() {
 
       if (choice?.outcome === "accepted") {
         setIsInstalled(true);
-        try {
-          localStorage.setItem(INSTALLED_KEY, "1");
-        } catch {
-          // ignore
-        }
+        writeInstalledFlag();
         return "accepted";
       }
       return "dismissed";
@@ -174,10 +203,6 @@ export default function usePWAInstall() {
     getTenantSubdomain(),
   );
 
-  /**
-   * Always show the button in the browser tab when not already running as PWA.
-   * Native prompt / guide modal is decided on click.
-   */
   const canShowInstallButton =
     isReady &&
     !isInstalled &&
@@ -188,8 +213,13 @@ export default function usePWAInstall() {
     canShowInstallButton,
     canInstallNative,
     isIos,
+    isSafari,
     isInstalled,
     isReady,
     promptInstall,
+    markInstalledManually: () => {
+      setIsInstalled(true);
+      writeInstalledFlag();
+    },
   };
 }

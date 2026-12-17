@@ -56,7 +56,7 @@ import {
   FaSave,
 } from "react-icons/fa";
 import baseUrl from "../../api/baseUrl";
-import MeetingRecordingPlayerModal from "../../components/stream/MeetingRecordingPlayerModal";
+import { getRecordingWatchPath } from "../../utils/recordingWatchPath";
 import {
   formatMeetingDateTime,
   fromDatetimeLocalValue,
@@ -139,11 +139,15 @@ export default function GeneralCourseGroupPage() {
   const [savingMeetingId, setSavingMeetingId] = useState(null);
   const [deletingMeetingId, setDeletingMeetingId] = useState(null);
   const [deleteMeetingTarget, setDeleteMeetingTarget] = useState(null);
-  const [recordingModal, setRecordingModal] = useState({
-    open: false,
-    url: "",
-    title: "",
-  });
+
+  const openRecording = (meeting) => {
+    const path = getRecordingWatchPath(
+      meeting?.egress_url,
+      meeting?.title || "تسجيل المحاضرة",
+    );
+    if (path === "#") return;
+    navigate(path);
+  };
 
   const getToken = () => localStorage.getItem("token");
 
@@ -1170,13 +1174,7 @@ export default function GeneralCourseGroupPage() {
                                   color={brandBlue}
                                   _hover={{ bg: primaryBg }}
                                   leftIcon={<Icon as={FaPlay} />}
-                                  onClick={() =>
-                                    setRecordingModal({
-                                      open: true,
-                                      url: m.egress_url,
-                                      title: m.title || "تسجيل المحاضرة",
-                                    })
-                                  }
+                                  onClick={() => openRecording(m)}
                                 >
                                   مشاهدة التسجيل
                                 </Button>
@@ -1561,12 +1559,6 @@ export default function GeneralCourseGroupPage() {
         </ModalContent>
       </Modal>
 
-      <MeetingRecordingPlayerModal
-        isOpen={recordingModal.open}
-        onClose={() => setRecordingModal({ open: false, url: "", title: "" })}
-        videoUrl={recordingModal.url}
-        title={recordingModal.title}
-      />
     </Box>
   );
 }

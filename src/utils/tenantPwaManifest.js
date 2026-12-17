@@ -11,6 +11,7 @@ import { readCachedTenantPublic } from "../api/tenantPublicApi";
 
 export const TENANT_PWA_BRANDING_CACHE = "em-tenant-pwa-branding-v1";
 export const TENANT_PWA_BRANDING_URL = "/__em_tenant_pwa_branding__.json";
+export const TENANT_PWA_ICON_PATH = "/__em_tenant_pwa_icon__.png";
 export const TENANT_MANIFEST_PATH = "/manifest.webmanifest";
 
 /** منصات لا يُعرض فيها موديل/زر تثبيت PWA */
@@ -138,6 +139,31 @@ export function buildTenantManifestObject(branding = {}, origin = "") {
   };
 }
 
+/** نسخ أيقونة المنصة لنفس الأصل عشان Chrome يثبتها صح */
+async function cacheTenantIconSameOrigin(iconUrl) {
+  if (!iconUrl || typeof caches === "undefined") return null;
+  try {
+    const res = await fetch(iconUrl, { mode: "cors", credentials: "omit", cache: "no-store" });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (!blob || blob.size < 32) return null;
+    const cache = await caches.open(TENANT_PWA_BRANDING_CACHE);
+    const type = blob.type && blob.type.startsWith("image/") ? blob.type : "image/png";
+    await cache.put(
+      TENANT_PWA_ICON_PATH,
+      new Response(blob, {
+        headers: {
+          "Content-Type": type,
+          "Cache-Control": "no-store",
+        },
+      }),
+    );
+    return TENANT_PWA_ICON_PATH;
+  } catch {
+    return null;
+  }
+}
+
 async function persistBranding(branding) {
   if (typeof caches === "undefined") return;
   try {
@@ -161,9 +187,24 @@ async function persistBranding(branding) {
 
   try {
     const reg = await navigator.serviceWorker?.ready;
-    reg?.active?.postMessage({
-      type: "SET_TENANT_PWA_BRANDING",
-      branding,
+    const worker = reg?.active;
+    if (!worker) return;
+    await new Promise((resolve) => {
+      const channel = new MessageChannel();
+      const timer = window.setTimeout(resolve, 900);
+      channel.port1.onmessage = () => {
+        window.clearTimeout(timer);
+        resolve();
+      };
+      try {
+        worker.postMessage(
+          { type: "SET_TENANT_PWA_BRANDING", branding },
+          [channel.port2],
+        );
+      } catch {
+        window.clearTimeout(timer);
+        resolve();
+      }
     });
   } catch {
     /* ignore */
@@ -212,7 +253,26 @@ export async function applyTenantPwaManifest(branding = {}) {
     `منصة ${name} التعليمية — كورسات ومحاضرات وامتحانات أونلاين.`;
   const themeColor = branding.themeColor || "#3182CE";
   const backgroundColor = branding.backgroundColor || "#ffffff";
-  const iconUrl = branding.iconUrl || null;
+  const sourceIconUrl = branding.iconUrl || null;
+
+  const signature = [
+    subdomain,
+    name,
+    shortName,
+    sourceIconUrl || "",
+    themeColor,
+  ].join("|");
+  if (signature === lastSignature) return;
+  lastSignature = signature;
+
+  const sameOriginIcon = sourceIconUrl
+    ? await cacheTenantIconSameOrigin(sourceIconUrl)
+    : null;
+  const iconUrl = sameOriginIcon
+    ? absoluteUrl(sameOriginIcon)
+    : sourceIconUrl
+      ? absoluteUrl(sourceIconUrl)
+      : null;
 
   const payload = {
     subdomain,
@@ -224,21 +284,23 @@ export async function applyTenantPwaManifest(branding = {}) {
     backgroundColor,
   };
 
-  const signature = [subdomain, name, shortName, iconUrl || "", themeColor].join("|");
-  if (signature === lastSignature) return;
-  lastSignature = signature;
-
   await persistBranding(payload);
   setManifestHref(subdomain, signature.replace(/\|/g, "-"));
 
   upsertMeta("application-name", name);
+  upsertMeta("apple-mobile-web-app-capable", "yes");
+  upsertMeta("mobile-web-app-capable", "yes");
   upsertMeta("apple-mobile-web-app-title", String(name).slice(0, 40));
+  upsertMeta("apple-mobile-web-app-status-bar-style", "default");
   upsertMeta("theme-color", themeColor);
   if (iconUrl) {
-    const absIcon = absoluteUrl(iconUrl);
-    upsertAppleTouchIcon(absIcon);
+    upsertAppleTouchIcon(iconUrl);
+    document.querySelectorAll('link[rel="apple-touch-icon"]').forEach((el) => {
+      if (!el.getAttribute("sizes")) el.setAttribute("sizes", "180x180");
+      el.href = iconUrl;
+    });
     const fav = document.querySelector('link[rel="icon"]');
-    if (fav) fav.href = absIcon;
+    if (fav) fav.href = iconUrl;
   }
 
   try {
