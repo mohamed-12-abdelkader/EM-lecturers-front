@@ -41,12 +41,14 @@ import {
 import {
   FaCalendarAlt,
   FaCheck,
+  FaCheckCircle,
   FaCheckDouble,
   FaClock,
   FaLayerGroup,
   FaQrcode,
   FaSave,
   FaTimes,
+  FaTimesCircle,
   FaUserCheck,
   FaUserInjured,
   FaUsers,
@@ -119,6 +121,37 @@ function initials(name) {
   if (!parts.length) return "؟";
   if (parts.length === 1) return parts[0].slice(0, 1);
   return `${parts[0].slice(0, 1)}${parts[1].slice(0, 1)}`;
+}
+
+function playScanTone(ok) {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = ok ? 880 : 240;
+    gain.gain.value = 0.0001;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    const now = ctx.currentTime;
+    gain.gain.exponentialRampToValueAtTime(0.09, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + (ok ? 0.16 : 0.32));
+    osc.start(now);
+    osc.stop(now + (ok ? 0.18 : 0.34));
+    setTimeout(() => ctx.close().catch(() => {}), 500);
+  } catch {
+    /* ignore */
+  }
+}
+
+function vibrateScan(ok) {
+  try {
+    if (navigator.vibrate) navigator.vibrate(ok ? [40, 30, 40] : [120, 60, 120]);
+  } catch {
+    /* ignore */
+  }
 }
 
 function StatusPicker({ value, onChange, size = "md" }) {
@@ -264,10 +297,15 @@ export default function AttendancePage() {
   const [manualToken, setManualToken] = useState("");
   const [scanStatus, setScanStatus] = useState("present");
   const [scanning, setScanning] = useState(false);
+  const [scanFeedback, setScanFeedback] = useState(null);
+  const [scanBusy, setScanBusy] = useState(false);
+  const [allowException, setAllowException] = useState(false);
   const [bulkMap, setBulkMap] = useState({});
   const [baselineMap, setBaselineMap] = useState({});
   const scannerRef = useRef(null);
   const lastScanRef = useRef("");
+  const scanBusyRef = useRef(false);
+  const feedbackTimerRef = useRef(null);
 
   const stickyBg = useColorModeValue("white", "gray.900");
   const stickyBorder = useColorModeValue("gray.200", "gray.700");
@@ -315,6 +353,7 @@ export default function AttendancePage() {
 
   useEffect(() => {
     return () => {
+      if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
       if (scannerRef.current) {
         scannerRef.current.stop().catch(() => {});
         scannerRef.current.clear().catch(() => {});
@@ -322,6 +361,14 @@ export default function AttendancePage() {
       }
     };
   }, []);
+
+  const showScanFeedback = (feedback) => {
+    setScanFeedback(feedback);
+    if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = window.setTimeout(() => {
+      setScanFeedback(null);
+    }, feedback?.ok ? 2200 : 3200);
+  };
 
   const draftCounts = useMemo(() => {
     const acc = { present: 0, absent: 0, late: 0, excused: 0 };
@@ -387,38 +434,106 @@ export default function AttendancePage() {
   };
 
   const submitScan = async (raw) => {
+    if (scanBusyRef.current) return;
     if (!groupId) {
-      toast({ title: "اختر المجموعة أولاً", status: "warning", duration: 2500 });
+      playScanTone(false);
+      vibrateScan(false);
+      showScanFeedback({
+        ok: false,
+        title: "اختر المجموعة أولاً",
+        description: "حدّد المجموعة قبل مسح البطاقة",
+      });
+      toast({
+        id: "scan-need-group",
+        title: "اختر المجموعة أولاً",
+        status: "warning",
+        duration: 2800,
+        isClosable: true,
+        position: "top",
+      });
       return;
     }
     const parsed = parseQrScan(raw);
     if (!parsed?.qr_token && !parsed?.qr_payload) {
-      toast({ title: "رمز QR غير صالح", status: "warning", duration: 2500 });
+      playScanTone(false);
+      vibrateScan(false);
+      showScanFeedback({
+        ok: false,
+        title: "رمز QR غير صالح",
+        description: "قرّب البطاقة وثبّتها أمام الكاميرا",
+      });
+      toast({
+        id: "scan-invalid",
+        title: "رمز QR غير صالح",
+        description: "تأكد أن الكود واضح على البطاقة",
+        status: "warning",
+        duration: 3000,
+        isClosable: true,
+        position: "top",
+      });
       return;
     }
+
+    scanBusyRef.current = true;
+    setScanBusy(true);
     try {
       const payload = {
         group_id: Number(groupId),
         attendance_date: date,
         status: scanStatus,
+        allow_exception: allowException || undefined,
       };
+      if (parsed.qr_token) payload.qr_token = parsed.qr_token;
       if (parsed.qr_payload) payload.qr_payload = parsed.qr_payload;
-      else payload.qr_token = parsed.qr_token;
 
       const result = await scan.mutateAsync(payload);
       const name = studentName(result?.student) || "طالب";
+      const code = studentCode(result?.student);
+      const statusMeta = ATTENDANCE_LABELS[scanStatus] || ATTENDANCE_LABELS.present;
       const sid = field(result?.student, "id") ?? field(result, "student_id", "studentId");
       if (sid != null) setBulkMap((m) => ({ ...m, [String(sid)]: scanStatus }));
+
+      playScanTone(true);
+      vibrateScan(true);
+      showScanFeedback({
+        ok: true,
+        title: name,
+        description: `${statusMeta.label}${code && code !== "—" ? ` · كود ${code}` : ""}`,
+      });
       toast({
-        title: `تم: ${name}`,
-        description: ATTENDANCE_LABELS[scanStatus]?.label,
+        id: `scan-ok-${sid || name}`,
+        title: `تم تسجيل ${statusMeta.label}`,
+        description: code && code !== "—" ? `${name} · كود ${code}` : name,
         status: "success",
-        duration: 1800,
+        duration: 2600,
+        isClosable: true,
+        position: "top",
+        variant: "solid",
       });
       setManualToken("");
       refetch();
     } catch (err) {
-      toast({ title: apiErrorMessage(err), status: "error", duration: 3000 });
+      const message = apiErrorMessage(err) || "تعذر تسجيل الحضور";
+      playScanTone(false);
+      vibrateScan(false);
+      showScanFeedback({
+        ok: false,
+        title: "لم يتم التسجيل",
+        description: message,
+      });
+      toast({
+        id: "scan-fail",
+        title: "لم يتم تسجيل الحضور",
+        description: message,
+        status: "error",
+        duration: 4200,
+        isClosable: true,
+        position: "top",
+        variant: "solid",
+      });
+    } finally {
+      scanBusyRef.current = false;
+      setScanBusy(false);
     }
   };
 
@@ -430,24 +545,41 @@ export default function AttendancePage() {
       setScanning(true);
       await scanner.start(
         { facingMode: "environment" },
-        { fps: 8, qrbox: { width: 240, height: 240 } },
+        {
+          fps: 12,
+          qrbox: (viewW, viewH) => {
+            const edge = Math.floor(Math.min(viewW, viewH) * 0.72);
+            return { width: edge, height: edge };
+          },
+          aspectRatio: 1,
+          disableFlip: false,
+        },
         async (decoded) => {
-          if (!decoded || decoded === lastScanRef.current) return;
+          if (!decoded || decoded === lastScanRef.current || scanBusyRef.current) return;
           lastScanRef.current = decoded;
           await submitScan(decoded);
-          setTimeout(() => {
+          window.setTimeout(() => {
             lastScanRef.current = "";
-          }, 2500);
+          }, 2200);
         },
         () => {},
       );
     } catch (err) {
       setScanning(false);
+      playScanTone(false);
+      showScanFeedback({
+        ok: false,
+        title: "تعذر فتح الكاميرا",
+        description: err?.message || "اسمح بالوصول للكاميرا ثم أعد المحاولة",
+      });
       toast({
+        id: "scan-camera",
         title: "تعذر فتح الكاميرا",
         description: err?.message,
         status: "error",
-        duration: 3500,
+        duration: 4000,
+        isClosable: true,
+        position: "top",
       });
     }
   };
@@ -467,6 +599,9 @@ export default function AttendancePage() {
 
   const handleQrClose = () => {
     stopScanner();
+    setScanFeedback(null);
+    setScanBusy(false);
+    scanBusyRef.current = false;
     onQrClose();
   };
 
@@ -490,7 +625,6 @@ export default function AttendancePage() {
   }, [isQrOpen, groupId]);
 
   const { data: centerSettings } = useCenterSettings();
-  const [allowException, setAllowException] = useState(false);
   const attendanceMode = centerSettings?.attendance_mode || "group_schedule";
 
   const handleBulkSave = async () => {
@@ -1025,13 +1159,59 @@ export default function AttendancePage() {
                 overflow="hidden"
                 bg={scannerFrame}
                 borderWidth="2px"
-                borderColor={scanning ? "green.400" : "transparent"}
+                borderColor={
+                  scanFeedback
+                    ? scanFeedback.ok
+                      ? "green.400"
+                      : "red.400"
+                    : scanning
+                      ? "green.400"
+                      : "transparent"
+                }
+                transition="border-color 0.2s ease"
               >
-                <Box
-                  id="teacher-center-qr-reader"
-                  minH="300px"
-                  w="full"
-                />
+                <Box id="teacher-center-qr-reader" minH="300px" w="full" />
+
+                {scanFeedback ? (
+                  <Flex
+                    position="absolute"
+                    inset={0}
+                    align="center"
+                    justify="center"
+                    bg="blackAlpha.700"
+                    backdropFilter="blur(2px)"
+                    px={4}
+                    zIndex={5}
+                    pointerEvents="none"
+                  >
+                    <Box
+                      w="100%"
+                      maxW="340px"
+                      bg={scanFeedback.ok ? "green.500" : "red.500"}
+                      color="white"
+                      borderRadius="2xl"
+                      px={5}
+                      py={4}
+                      boxShadow="xl"
+                      textAlign="center"
+                    >
+                      <Icon
+                        as={scanFeedback.ok ? FaCheckCircle : FaTimesCircle}
+                        boxSize={10}
+                        mb={2}
+                      />
+                      <Text fontWeight="black" fontSize="lg" lineHeight="1.3">
+                        {scanFeedback.title}
+                      </Text>
+                      {scanFeedback.description ? (
+                        <Text fontSize="sm" opacity={0.95} mt={1}>
+                          {scanFeedback.description}
+                        </Text>
+                      ) : null}
+                    </Box>
+                  </Flex>
+                ) : null}
+
                 <Flex
                   position="absolute"
                   bottom={3}
@@ -1039,6 +1219,7 @@ export default function AttendancePage() {
                   right={0}
                   justify="center"
                   pointerEvents="none"
+                  zIndex={2}
                 >
                   <Badge
                     borderRadius="full"
@@ -1048,7 +1229,11 @@ export default function AttendancePage() {
                     color="white"
                     fontSize="xs"
                   >
-                    {scanning ? "الكاميرا تعمل — قرّب البطاقة" : "جاري تشغيل الكاميرا..."}
+                    {scanBusy
+                      ? "جاري التسجيل..."
+                      : scanning
+                        ? "الكاميرا تعمل — قرّب البطاقة وثبّتها"
+                        : "جاري تشغيل الكاميرا..."}
                   </Badge>
                 </Flex>
               </Box>

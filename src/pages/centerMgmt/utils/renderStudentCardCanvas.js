@@ -23,33 +23,42 @@ function loadImage(src) {
   });
 }
 
+const UUID_RE =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i;
+
+/**
+ * محتوى الـ QR للطباعة = UUID مختصر فقط.
+ * النص الطويل (بطاقة ولي الأمر) كان بيخلّي الكود معقّد ومش بيتقرأ بكاميرا ضعيفة.
+ */
 function buildQrPayload(student) {
-  if (student?.qr_payload || student?.qrPayload) {
-    return String(student.qr_payload || student.qrPayload);
+  const direct = String(student?.qr_token || student?.qrToken || "").trim();
+  if (direct && UUID_RE.test(direct)) {
+    return direct.match(UUID_RE)[0].toLowerCase();
   }
-  if (student?.qr_token) {
-    return JSON.stringify({ type: "tc_student", qr_token: student.qr_token });
+
+  const fromPayload = String(
+    student?.qr_payload || student?.qrPayload || "",
+  ).match(UUID_RE);
+  if (fromPayload?.[0]) return fromPayload[0].toLowerCase();
+
+  // معاينة التصميم بدون token حقيقي
+  if (student?.id && String(student.id).startsWith("sample-")) {
+    return `sample-${String(student.student_code || "0000").padStart(4, "0")}`;
   }
-  if (student?.id) {
-    return JSON.stringify({
-      type: "tc_student",
-      student_id: student.id,
-      student_code: student.student_code,
-    });
-  }
-  return String(student?.student_code || "SAMPLE");
+
+  return String(student?.student_code || student?.id || "SAMPLE");
 }
 
 async function resolveQrDataUrl(student, qrCache) {
-  const key = String(student?.id || student?.student_code || "");
+  const payload = buildQrPayload(student);
+  const key = payload;
   if (qrCache?.has(key)) return qrCache.get(key);
 
-  // نولّد الـ QR محلياً بهامش quiet zone ثابت — أضمن للظهور الكامل من صورة الـ API
-  const payload = buildQrPayload(student);
+  // H + هامش كبير + دقة عالية → مربعات أوضح للمسح بكاميرا ضعيفة
   const dataUrl = await QRCode.toDataURL(payload, {
     margin: 4,
     width: 1024,
-    errorCorrectionLevel: "M",
+    errorCorrectionLevel: "H",
     color: { dark: "#000000", light: "#FFFFFF" },
   });
   qrCache?.set(key, dataUrl);
@@ -127,8 +136,8 @@ function drawQrInBox(ctx, qrImg, field, box) {
   ctx.rect(box.x, box.y, box.w, box.h);
   ctx.clip();
 
-  // هامش داخلي يمنع التصاق الـ QR بحافة الإطار الأبيض في القالب
-  const pad = Math.max(2, Math.min(box.w, box.h) * 0.08);
+  // هامش خفيف + quiet zone جوّه صورة الـ QR نفسها
+  const pad = Math.max(2, Math.min(box.w, box.h) * 0.04);
   const innerW = Math.max(4, box.w - pad * 2);
   const innerH = Math.max(4, box.h - pad * 2);
   const size = Math.min(innerW, innerH);
