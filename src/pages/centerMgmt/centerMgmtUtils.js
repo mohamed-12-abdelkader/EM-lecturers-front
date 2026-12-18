@@ -7,6 +7,7 @@ import {
   FaMoneyBillWave,
   FaChartBar,
   FaCog,
+  FaIdCard,
 } from "react-icons/fa";
 
 /** Brand — aligned with teacher dashboard */
@@ -69,6 +70,7 @@ export const CENTER_NAV = [
   { to: "reports", label: "التقارير", fullLabel: "تقارير الحضور", icon: FaChartBar },
   { to: "subscriptions", label: "المالي", fullLabel: "الشهر المالي", icon: FaCalendarAlt },
   { to: "payments", label: "المدفوعات", fullLabel: "المدفوعات", icon: FaMoneyBillWave },
+  { to: "card-design", label: "الكروت", fullLabel: "تصميم كارت السنتر", icon: FaIdCard },
   { to: "settings", label: "إعدادات", fullLabel: "إعدادات السنتر", icon: FaCog },
 ];
 

@@ -103,6 +103,7 @@ const StudentDetailsPage = lazyPage(() => import("../pages/centerMgmt/StudentDet
 const AttendancePage = lazyPage(() => import("../pages/centerMgmt/AttendancePage"));
 const AttendanceReportsPage = lazyPage(() => import("../pages/centerMgmt/AttendanceReportsPage"));
 const CenterSettingsPage = lazyPage(() => import("../pages/centerMgmt/CenterSettingsPage"));
+const CardDesignPage = lazyPage(() => import("../pages/centerMgmt/CardDesignPage"));
 const SubscriptionsPage = lazyPage(() => import("../pages/centerMgmt/SubscriptionsPage"));
 const PaymentsPage = lazyPage(() => import("../pages/centerMgmt/PaymentsPage"));
 
@@ -213,6 +214,12 @@ const FinanceManagementPage = lazyPage(() => import("../pages/finance/FinanceMan
 const AdminAllStudentsPage = lazyPage(() => import("../pages/Admin/AdminAllStudentsPage"));
 const AdminGradesPage = lazyPage(() => import("../pages/Admin/AdminGradesPage"));
 const AdminYoutubeUploadsPage = lazyPage(() => import("../pages/Admin/AdminYoutubeUploadsPage"));
+const ScientificSupportSubjectsPage = lazyPage(() =>
+  import("../pages/Admin/scientificSupport/ScientificSupportSubjectsPage")
+);
+const ScientificSupportSubjectDetailPage = lazyPage(() =>
+  import("../pages/Admin/scientificSupport/ScientificSupportSubjectDetailPage")
+);
 const WhatsAppSessionsPage = lazyPage(() => import("../pages/Admin/whatsapp/WhatsAppSessionsPage"));
 const WhatsAppServicesPage = lazyPage(() => import("../pages/Admin/whatsapp/WhatsAppServicesPage"));
 const WhatsAppMonitorPage = lazyPage(() => import("../pages/Admin/whatsapp/WhatsAppMonitorPage"));
@@ -509,6 +516,11 @@ const AppRouter = () => {
           {/* Admin Only Routes */}
           <Route element={<ProtectedRoute auth={isAdmin} />}>
             <Route path="management" element={<AdminMange />} />
+            <Route path="scientific-support" element={<ScientificSupportSubjectsPage />} />
+            <Route
+              path="scientific-support/:subjectId"
+              element={<ScientificSupportSubjectDetailPage />}
+            />
             <Route path="youtube-uploads" element={<AdminYoutubeUploadsPage />} />
             <Route path="add_employees" element={<AddEmployees />} />
             <Route path="mange_employees" element={<MangeEmployees />} />
@@ -756,6 +768,7 @@ const AppRouter = () => {
             <Route path="reports" element={<AttendanceReportsPage />} />
             <Route path="subscriptions" element={<SubscriptionsPage />} />
             <Route path="payments" element={<PaymentsPage />} />
+            <Route path="card-design" element={<CardDesignPage />} />
             <Route path="settings" element={<CenterSettingsPage />} />
           </Route>
           <Route path="teacher-students/:studentId" element={<StudentReport />} />

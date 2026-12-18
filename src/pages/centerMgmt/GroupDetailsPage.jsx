@@ -59,7 +59,7 @@ import {
   useGroupStudents,
   useStudentMutations,
 } from "../../Hooks/centerMgmt/useCenterMgmtQueries";
-import { apiErrorMessage } from "../../api/centerMgmtApi";
+import { apiErrorMessage, fetchCardDesign } from "../../api/centerMgmtApi";
 import {
   ACCENT,
   BRAND_ORANGE,
@@ -85,6 +85,7 @@ import {
   fetchCenterCardBranding,
   generateGroupStudentCardsPdf,
 } from "./utils/generateGroupStudentCardsPdf";
+import { exportDesignedStudentCardsPdf } from "./utils/exportDesignedStudentCardsPdf";
 
 const emptyStudent = {
   full_name: "",
@@ -318,16 +319,37 @@ export default function GroupDetailsPage() {
     setExportingCards(true);
     setExportProgress({ current: 0, total: students.length });
     try {
-      const branding = await fetchCenterCardBranding();
       const gradeName =
         field(group, "grade_name", "gradeName") || field(group?.grade, "name") || "";
-      await generateGroupStudentCardsPdf({
-        students,
-        groupName: field(group, "name"),
-        gradeName,
-        branding,
-        onProgress: (current, total) => setExportProgress({ current, total }),
-      });
+      const groupName = field(group, "name");
+      const design = await fetchCardDesign().catch(() => null);
+
+      if (design?.background_url && Array.isArray(design.layout_json)) {
+        const studentsWithContext = students.map((s) => ({
+          ...s,
+          group_name: s.group_name || groupName,
+          grade_name: s.grade_name || gradeName,
+          group: s.group || { name: groupName, grade_name: gradeName },
+        }));
+        await exportDesignedStudentCardsPdf({
+          design,
+          students: studentsWithContext,
+          groupName,
+          gradeName,
+          cardsPerPage: design.cards_per_page || 9,
+          onProgress: (current, total) => setExportProgress({ current, total }),
+          fileName: `كروت-سنتر-${groupName || "مجموعة"}`,
+        });
+      } else {
+        const branding = await fetchCenterCardBranding();
+        await generateGroupStudentCardsPdf({
+          students,
+          groupName,
+          gradeName,
+          branding,
+          onProgress: (current, total) => setExportProgress({ current, total }),
+        });
+      }
       toast({
         title: "تم تنزيل PDF الكروت",
         description: `${students.length} كارت للطلاب`,

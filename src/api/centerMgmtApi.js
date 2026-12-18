@@ -394,6 +394,25 @@ export async function fetchCenterSettings() {
   return unwrap(data, "فشل تحميل إعدادات السنتر");
 }
 
+export async function fetchCardDesign() {
+  const { data } = await baseUrl.get(`${API}/card-design`, { headers: authHeaders() });
+  return unwrap(data, "فشل تحميل تصميم الكارت");
+}
+
+export async function saveCardDesign(payload) {
+  const { data } = await baseUrl.put(`${API}/card-design`, payload, {
+    headers: authHeaders("application/json"),
+  });
+  return unwrap(data, "فشل حفظ تصميم الكارت");
+}
+
+export async function deleteCardDesign() {
+  const { data } = await baseUrl.delete(`${API}/card-design`, {
+    headers: authHeaders(),
+  });
+  return unwrap(data, "فشل حذف تصميم الكارت");
+}
+
 export async function updateCenterSettings(payload) {
   const { data } = await baseUrl.patch(`${API}/settings`, payload, {
     headers: authHeaders("application/json"),

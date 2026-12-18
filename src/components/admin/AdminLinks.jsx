@@ -21,6 +21,7 @@ import {
   MdSupportAgent,
   MdGroups,
   MdBadge,
+  MdScience,
 } from "react-icons/md";
 import { FaWhatsapp } from "react-icons/fa";
 import UserType from "../../Hooks/auth/userType";
@@ -35,6 +36,7 @@ const ADMIN_SECTIONS = [
       { label: "الصفوف الدراسية", path: "/admin/grades", icon: MdSchool },
       { label: "كل الطلاب", path: "/admin/students", icon: MdPeople },
       { label: "الكورسات العامة", path: "/admin/general-courses", icon: MdBook },
+      { label: "الدعم العلمي", path: "/admin/scientific-support", icon: MdScience },
       { label: "رفع YouTube", path: "/admin/youtube-uploads", icon: MdCloudUpload },
     ],
   },
