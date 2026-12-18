@@ -865,11 +865,13 @@ export default function CardDesignPage() {
                 value={cardsPerPage}
                 onChange={(e) => setCardsPerPage(Number(e.target.value))}
               >
-                {[1, 2, 4, 6, 8, 9].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
+                <option value={9}>9 — يملأ الصفحة (موصى به)</option>
+                <option value={12}>12 — أصغر قليلاً</option>
+                <option value={6}>6</option>
+                <option value={4}>4</option>
+                <option value={2}>2</option>
+                <option value={1}>1</option>
+                <option value={8}>8</option>
               </Select>
             </FormControl>
 

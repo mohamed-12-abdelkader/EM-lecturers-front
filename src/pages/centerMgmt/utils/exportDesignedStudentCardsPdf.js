@@ -1,12 +1,13 @@
 import jsPDF from "jspdf";
 import { fetchStudentQr } from "../../../api/centerMgmtApi";
 import { field, studentCode, studentName } from "../centerMgmtUtils";
-import { CARD_H_MM, CARD_W_MM } from "./cardDesignDefaults";
+import { CARD_ASPECT, CARD_H_MM, CARD_W_MM } from "./cardDesignDefaults";
 import { loadImage, renderStudentCardCanvas } from "./renderStudentCardCanvas";
 
 const A4_W = 210;
 const A4_H = 297;
 
+/** تخطيطات الصفحة — 9 أفقية تملأ A4 بأفضل شكل */
 const GRID_PRESETS = {
   1: { cols: 1, rows: 1, landscape: false },
   2: { cols: 1, rows: 2, landscape: false },
@@ -14,7 +15,13 @@ const GRID_PRESETS = {
   6: { cols: 2, rows: 3, landscape: false },
   8: { cols: 2, rows: 4, landscape: false },
   9: { cols: 3, rows: 3, landscape: true },
+  12: { cols: 3, rows: 4, landscape: false },
 };
+
+const QR_FETCH_CONCURRENCY = 8;
+const RENDER_CONCURRENCY = 4;
+/** دقة رسم كافية للطباعة بدون إبطاء التصدير */
+const MAX_RENDER_W = 1100;
 
 function pickQrPayload(qrData, student) {
   const src =
@@ -52,8 +59,68 @@ function pickQrPayload(qrData, student) {
   };
 }
 
+async function mapPool(items, concurrency, worker) {
+  const results = new Array(items.length);
+  let next = 0;
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await worker(items[index], index);
+    }
+  });
+  await Promise.all(runners);
+  return results;
+}
+
+function computePageLayout(preset) {
+  const landscape = Boolean(preset.landscape);
+  const pageW = landscape ? A4_H : A4_W;
+  const pageH = landscape ? A4_W : A4_H;
+
+  // هوامش وفجوات ضيقة عشان الكروت تكبر وتملى الصفحة
+  const marginX = preset.cols >= 3 ? 4 : 6;
+  const marginY = preset.rows >= 3 ? 4 : 6;
+  const gapX = 2.2;
+  const gapY = 2.2;
+
+  const usableW = pageW - marginX * 2 - gapX * (preset.cols - 1);
+  const usableH = pageH - marginY * 2 - gapY * (preset.rows - 1);
+
+  // كبّر الكارت لملء الصفحة مع الحفاظ على نسبة ID-1 (مش محدود بـ scale=1)
+  const scale = Math.min(
+    usableW / (preset.cols * CARD_W_MM),
+    usableH / (preset.rows * CARD_H_MM),
+  );
+  let cardW = CARD_W_MM * scale;
+  let cardH = CARD_H_MM * scale;
+
+  // تأكيد النسبة لو التقريب أثّر
+  if (Math.abs(cardW / cardH - CARD_ASPECT) > 0.01) {
+    cardH = cardW / CARD_ASPECT;
+  }
+
+  const gridW = preset.cols * cardW + (preset.cols - 1) * gapX;
+  const gridH = preset.rows * cardH + (preset.rows - 1) * gapY;
+  const originX = (pageW - gridW) / 2;
+  const originY = (pageH - gridH) / 2;
+
+  return { pageW, pageH, landscape, cardW, cardH, gapX, gapY, originX, originY };
+}
+
+function resolveRenderSize(design) {
+  const naturalW = Math.max(1, Math.round(design.background_width_px || 1011));
+  const naturalH = Math.max(1, Math.round(design.background_height_px || 638));
+  if (naturalW <= MAX_RENDER_W) {
+    return { width: naturalW, height: naturalH };
+  }
+  const width = MAX_RENDER_W;
+  const height = Math.max(1, Math.round((naturalH * width) / naturalW));
+  return { width, height };
+}
+
 /**
- * تصدير كروت حسب تصميم المدرس بأبعاد حقيقية 85.6×54 مم.
+ * تصدير كروت المجموعة — يملأ الصفحة + جلب QR متوازي أسرع.
  */
 export async function exportDesignedStudentCardsPdf({
   design,
@@ -73,29 +140,10 @@ export async function exportDesignedStudentCardsPdf({
 
   const perPage = GRID_PRESETS[cardsPerPage] ? cardsPerPage : design.cards_per_page || 9;
   const preset = GRID_PRESETS[perPage] || GRID_PRESETS[9];
-  const landscape = Boolean(preset.landscape);
-  const pageW = landscape ? A4_H : A4_W;
-  const pageH = landscape ? A4_W : A4_H;
-
-  const marginX = 6;
-  const marginY = 6;
-  const gapX = 3;
-  const gapY = 3;
-
-  const usableW = pageW - marginX * 2 - gapX * (preset.cols - 1);
-  const usableH = pageH - marginY * 2 - gapY * (preset.rows - 1);
-
-  // حافظ على الأبعاد الحقيقية للكارت (مم) مع تصغير موحّد إن لزم
-  const scale = Math.min(
-    1,
-    usableW / (preset.cols * CARD_W_MM),
-    usableH / (preset.rows * CARD_H_MM),
-  );
-  const cardW = CARD_W_MM * scale;
-  const cardH = CARD_H_MM * scale;
+  const layout = computePageLayout(preset);
 
   const pdf = new jsPDF({
-    orientation: landscape ? "landscape" : "portrait",
+    orientation: layout.landscape ? "landscape" : "portrait",
     unit: "mm",
     format: "a4",
     compress: true,
@@ -103,56 +151,85 @@ export async function exportDesignedStudentCardsPdf({
 
   const bgImage = await loadImage(design.background_url);
   const qrCache = new Map();
-  const renderW = Math.round(design.background_width_px || 1011);
-  const renderH = Math.round(design.background_height_px || 638);
+  const { width: renderW, height: renderH } = resolveRenderSize(design);
+  const activeDesign = {
+    ...design,
+    layout_json: (design.layout_json || []).filter((f) => f.enabled !== false),
+  };
 
-  const enriched = [];
-  for (let i = 0; i < students.length; i += 1) {
-    const student = students[i];
-    onProgress?.(i, students.length);
-    let withQr = student;
-    try {
-      if (student?.id && !String(student.id).startsWith("sample-")) {
-        const qr = await fetchStudentQr(student.id);
-        withQr = pickQrPayload(qr, student);
-      }
-    } catch {
-      withQr = {
-        ...student,
-        full_name: studentName(student),
-        student_code: studentCode(student),
+  // 1) جهّز بيانات الطلاب — استخدم qr_token الموجود، وجيب الباقي بالتوازي
+  const enriched = await mapPool(students, QR_FETCH_CONCURRENCY, async (student, index) => {
+    onProgress?.(Math.min(index, students.length - 1), students.length * 2);
+
+    const base = {
+      ...student,
+      full_name: studentName(student),
+      student_code: studentCode(student),
+      grade_name: student.grade_name || gradeName || null,
+      group_name: student.group_name || groupName || null,
+    };
+
+    if (String(student?.id || "").startsWith("sample-")) return base;
+
+    const hasToken = Boolean(student?.qr_token || student?.qrToken);
+    if (hasToken) {
+      return {
+        ...base,
+        qr_token: student.qr_token || student.qrToken,
+        qr_payload: student.qr_payload || student.qrPayload || null,
       };
     }
-    enriched.push(withQr);
-  }
 
-  for (let i = 0; i < enriched.length; i += 1) {
-    const indexInPage = i % perPage;
-    if (i > 0 && indexInPage === 0) pdf.addPage();
+    try {
+      if (student?.id) {
+        const qr = await fetchStudentQr(student.id);
+        return pickQrPayload(qr, base);
+      }
+    } catch {
+      /* استخدم البيانات المتاحة */
+    }
+    return base;
+  });
 
-    const col = indexInPage % preset.cols;
-    const row = Math.floor(indexInPage / preset.cols);
-    const x = marginX + col * (cardW + gapX);
-    const y = marginY + row * (cardH + gapY);
-
+  // 2) ارسم الكروت على دفعات متوازية ثم رصّها في الـ PDF
+  const dataUrls = await mapPool(enriched, RENDER_CONCURRENCY, async (student, index) => {
     const canvas = await renderStudentCardCanvas({
-      design: {
-        ...design,
-        layout_json: (design.layout_json || []).filter((f) => f.enabled !== false),
-      },
-      student: enriched[i],
+      design: activeDesign,
+      student,
       fallbacks: { grade: gradeName, group: groupName },
       width: renderW,
       height: renderH,
       qrCache,
       backgroundImage: bgImage,
     });
+    // JPEG أسرع وأخف؛ الـ QR المختصر (UUID) يتحمّل الضغط مع تصحيح أخطاء عالي
+    const url = canvas.toDataURL("image/jpeg", 0.93);
+    onProgress?.(students.length + index + 1, students.length * 2);
+    return url;
+  });
 
-    // PNG يحافظ على حواف الـ QR حادة وقابلة للمسح
-    const img = canvas.toDataURL("image/png");
-    pdf.addImage(img, "PNG", x, y, cardW, cardH, undefined, "FAST");
-    onProgress?.(i + 1, students.length);
+  for (let i = 0; i < dataUrls.length; i += 1) {
+    const indexInPage = i % perPage;
+    if (i > 0 && indexInPage === 0) pdf.addPage();
+
+    const col = indexInPage % preset.cols;
+    const row = Math.floor(indexInPage / preset.cols);
+    const x = layout.originX + col * (layout.cardW + layout.gapX);
+    const y = layout.originY + row * (layout.cardH + layout.gapY);
+
+    pdf.addImage(
+      dataUrls[i],
+      "JPEG",
+      x,
+      y,
+      layout.cardW,
+      layout.cardH,
+      undefined,
+      "FAST",
+    );
   }
+
+  onProgress?.(students.length * 2, students.length * 2);
 
   const safeName = String(fileName || groupName || "كروت-الطلاب")
     .replace(/[\\/:*?"<>|]+/g, "-")
