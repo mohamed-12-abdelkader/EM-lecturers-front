@@ -21,6 +21,11 @@ function unwrap(data, fallback) {
   return data?.data ?? data;
 }
 
+/** عدد الصفحات من الـ API، ولو مش موجود يتحسب من الإجمالي. */
+function pageCount(source, total, limit) {
+  return Number(source?.totalPages) || Math.max(1, Math.ceil(total / (limit || 20)));
+}
+
 function unwrapList(data, fallback) {
   if (data?.success === false) {
     const err = new Error(data?.message || fallback);
@@ -28,12 +33,14 @@ function unwrapList(data, fallback) {
     throw err;
   }
   if (Array.isArray(data?.items)) {
+    const total = Number(data.total) || 0;
+    const limit = Number(data.limit) || 20;
     return {
       items: data.items,
-      total: Number(data.total) || 0,
+      total,
       page: Number(data.page) || 1,
-      limit: Number(data.limit) || 20,
-      totalPages: Number(data.totalPages) || 1,
+      limit,
+      totalPages: pageCount(data, total, limit),
       summary: data.summary ?? null,
     };
   }
@@ -337,8 +344,9 @@ export async function createPayment(payload) {
 }
 
 // ---------- Attendance ----------
-export async function scanAttendance(payload) {
+export async function scanAttendance(payload, config = {}) {
   const { data } = await baseUrl.post(`${API}/attendance/scan`, payload, {
+    ...config,
     headers: authHeaders("application/json"),
   });
   return unwrap(data, "فشل تسجيل الحضور بالـ QR");

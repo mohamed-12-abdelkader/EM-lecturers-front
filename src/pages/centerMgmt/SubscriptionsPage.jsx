@@ -99,7 +99,7 @@ export default function SubscriptionsPage() {
   const { data: groupsData } = useGroups({ limit: 100 });
   const groups = groupsData?.items || [];
   const { data: months = [] } = useBillingMonths();
-  const { data: studentsData } = useStudents({ limit: 200, is_active: "true" });
+  const { data: studentsData } = useStudents({ limit: 1000, is_active: "true" });
   const allStudents = studentsData?.items || [];
   const { data, isLoading } = useBillingMonth(year, month, params);
   const items = data?.subscriptions || [];

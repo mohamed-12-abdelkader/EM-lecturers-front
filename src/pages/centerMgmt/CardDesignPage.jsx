@@ -113,7 +113,7 @@ export default function CardDesignPage() {
     try {
       const [design, studentsRes] = await Promise.all([
         fetchCardDesign(),
-        fetchStudents({ page: 1, limit: 500 }).catch(() => ({ items: [] })),
+        fetchStudents({ page: 1, limit: 1000 }).catch(() => ({ items: [] })),
       ]);
       if (design?.background_url) {
         setBackgroundUrl(design.background_url);

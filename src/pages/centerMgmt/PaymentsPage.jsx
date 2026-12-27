@@ -107,7 +107,7 @@ export default function PaymentsPage() {
       .toLowerCase()
       .includes(q);
   });
-  const { data: studentsData } = useStudents({ limit: 100 });
+  const { data: studentsData } = useStudents({ limit: 1000 });
   const students = studentsData?.items || [];
   const { data: groupsData } = useGroups({ limit: 100 });
   const groups = groupsData?.items || [];

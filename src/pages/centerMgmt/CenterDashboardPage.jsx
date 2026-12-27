@@ -27,6 +27,7 @@ import {
   FaUserTimes,
   FaMoneyBillWave,
   FaUserClock,
+  FaUserInjured,
   FaChevronLeft,
   FaQrcode,
   FaClock,
@@ -34,6 +35,7 @@ import {
   FaPlus,
 } from "react-icons/fa";
 import { useDashboard, useGroups, usePlatformGrades } from "../../Hooks/centerMgmt/useCenterMgmtQueries";
+import { apiErrorMessage } from "../../api/centerMgmtApi";
 import { ACCENT, ACCENT_HOVER, field, formatMoney, MONTH_NAMES } from "./centerMgmtUtils";
 import { EmptyState, LoadingBlock, Surface, StatusBadge } from "./components/UiBits";
 
@@ -175,7 +177,7 @@ function AvailableGroupCard({ group, gradeName, onOpen }) {
 
 export default function CenterDashboardPage() {
   const navigate = useNavigate();
-  const { data, isLoading, isError, error } = useDashboard();
+  const { data, isLoading, isError, error, isFetching, refetch } = useDashboard();
   const { data: groupsData, isLoading: groupsLoading } = useGroups({ limit: 20, page: 1 });
   const { data: grades = [] } = usePlatformGrades();
 
@@ -187,6 +189,7 @@ export default function CenterDashboardPage() {
   const presentBg = useColorModeValue("green.50", "whiteAlpha.100");
   const absentBg = useColorModeValue("red.50", "whiteAlpha.100");
   const lateBg = useColorModeValue("orange.50", "whiteAlpha.100");
+  const excusedBg = useColorModeValue("purple.50", "whiteAlpha.100");
   const collectedBg = useColorModeValue("green.50", "whiteAlpha.100");
   const remainingBg = useColorModeValue("orange.50", "whiteAlpha.100");
 
@@ -197,9 +200,17 @@ export default function CenterDashboardPage() {
   }, [grades]);
 
   if (isLoading) return <LoadingBlock label="جاري تحميل لوحة التحكم..." />;
-  if (isError) {
+  if (isError && !data) {
     return (
-      <EmptyState title="تعذر تحميل اللوحة" description={error?.message || "حاول مرة أخرى"} />
+      <EmptyState
+        title="تعذر تحميل اللوحة"
+        description={apiErrorMessage(error)}
+        action={
+          <Button isLoading={isFetching} onClick={() => refetch()}>
+            إعادة المحاولة
+          </Button>
+        }
+      />
     );
   }
 
@@ -219,7 +230,10 @@ export default function CenterDashboardPage() {
 
   const groups = groupsData?.items || [];
   const groupsCount = field(data, "groups_count", "groupsCount") ?? 0;
-  const studentsCount = field(data, "students_count", "studentsCount") ?? 0;
+  const studentsCount =
+    field(data, "active_students_count") ?? field(data, "students_count", "studentsCount") ?? 0;
+  const enrolledCount = field(data, "enrolled_students_count");
+  const unassignedCount = Number(field(data, "unassigned_students_count")) || 0;
 
   return (
     <Box>
@@ -319,9 +333,16 @@ export default function CenterDashboardPage() {
                 <Flex w={9} h={9} borderRadius="lg" bg="teal.50" align="center" justify="center" _dark={{ bg: "whiteAlpha.100" }}>
                   <Icon as={FaUsers} color="teal.500" boxSize={4} />
                 </Flex>
-                <Text fontSize="sm" fontWeight="semibold" color={muted}>
-                  الطلاب
-                </Text>
+                <Box>
+                  <Text fontSize="sm" fontWeight="semibold" color={muted}>
+                    الطلاب
+                  </Text>
+                  {unassignedCount ? (
+                    <Text fontSize="xs" color={muted}>
+                      {enrolledCount} في مجموعات · {unassignedCount} بدون مجموعة
+                    </Text>
+                  ) : null}
+                </Box>
               </HStack>
               <Text fontSize="2xl" fontWeight="black" color={titleColor} lineHeight="1">
                 {studentsCount}
@@ -363,6 +384,17 @@ export default function CenterDashboardPage() {
               </HStack>
               <Text fontWeight="black" fontSize="lg">
                 {today.late ?? 0}
+              </Text>
+            </Flex>
+            <Flex align="center" justify="space-between" p={3} borderRadius="xl" bg={excusedBg}>
+              <HStack spacing={2}>
+                <Icon as={FaUserInjured} color="purple.500" boxSize={4} />
+                <Text fontSize="sm" fontWeight="bold">
+                  بعذر
+                </Text>
+              </HStack>
+              <Text fontWeight="black" fontSize="lg">
+                {today.excused ?? 0}
               </Text>
             </Flex>
           </VStack>

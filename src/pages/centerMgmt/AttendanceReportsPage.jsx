@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   Box,
+  Button,
   Flex,
   Input,
   Select,
@@ -21,7 +22,8 @@ import {
   useWeeklyAttendance,
   useCenterSettings,
 } from "../../Hooks/centerMgmt/useCenterMgmtQueries";
-import { formatDate } from "./centerMgmtUtils";
+import { apiErrorMessage } from "../../api/centerMgmtApi";
+import { formatDate, toLocalISO, todayISO } from "./centerMgmtUtils";
 import {
   EmptyState,
   FilterBar,
@@ -40,12 +42,21 @@ function monthRange(offset = 0) {
   const m = d.getMonth();
   const from = new Date(y, m, 1);
   const to = new Date(y, m + 1, 0);
-  const iso = (x) => x.toISOString().slice(0, 10);
-  return { from: iso(from), to: iso(to) };
+  return { from: toLocalISO(from), to: toLocalISO(to) };
 }
 
-function currentWeekAnchor() {
-  return new Date().toISOString().slice(0, 10);
+function LoadFailed({ query }) {
+  return (
+    <EmptyState
+      title="تعذر تحميل البيانات"
+      description={apiErrorMessage(query.error)}
+      action={
+        <Button size="sm" isLoading={query.isFetching} onClick={() => query.refetch()}>
+          إعادة المحاولة
+        </Button>
+      }
+    />
+  );
 }
 
 export default function AttendanceReportsPage() {
@@ -55,7 +66,7 @@ export default function AttendanceReportsPage() {
   const [groupId, setGroupId] = useState("");
   const [orderBy, setOrderBy] = useState("most_present");
   const [search, setSearch] = useState("");
-  const [weekStart, setWeekStart] = useState(currentWeekAnchor());
+  const [weekStart, setWeekStart] = useState(todayISO);
 
   const { data: settings } = useCenterSettings();
   const { data: groupsData } = useGroups({ limit: 100 });
@@ -80,16 +91,16 @@ export default function AttendanceReportsPage() {
     [rangeParams, orderBy, search]
   );
 
-  const { data: statsData, isLoading: statsLoading } = useAttendanceStats(rangeParams, Boolean(from && to));
-  const { data: rankings = [], isLoading: ranksLoading } = useAttendanceRankings(
-    rankingParams,
-    Boolean(from && to)
-  );
+  const statsQuery = useAttendanceStats(rangeParams, Boolean(from && to));
+  const { data: statsData, isLoading: statsLoading } = statsQuery;
+  const ranksQuery = useAttendanceRankings(rankingParams, Boolean(from && to));
+  const { data: rankings = [], isLoading: ranksLoading } = ranksQuery;
   const flexible = settings?.attendance_mode === "flexible_weekly";
-  const { data: weekly, isLoading: weeklyLoading } = useWeeklyAttendance(
-    { week_start: weekStart, group_id: groupId || undefined, search: search || undefined },
+  const weeklyQuery = useWeeklyAttendance(
+    { week_start: weekStart || undefined, group_id: groupId || undefined, search: search || undefined },
     flexible
   );
+  const { data: weekly, isLoading: weeklyLoading } = weeklyQuery;
 
   const stats = statsData?.stats || {};
 
@@ -143,6 +154,8 @@ export default function AttendanceReportsPage() {
 
       {statsLoading ? (
         <LoadingBlock />
+      ) : statsQuery.isError ? (
+        <LoadFailed query={statsQuery} />
       ) : (
         <SimpleGrid columns={{ base: 2, md: 3, lg: 6 }} spacing={3} mb={5}>
           <KpiCard label="حضور" value={stats.present ?? 0} color="green" />
@@ -175,6 +188,8 @@ export default function AttendanceReportsPage() {
           </Flex>
           {weeklyLoading ? (
             <LoadingBlock />
+          ) : weeklyQuery.isError ? (
+            <LoadFailed query={weeklyQuery} />
           ) : !weekly?.students?.length ? (
             <EmptyState title="لا توجد بيانات لهذا الأسبوع" />
           ) : (
@@ -230,6 +245,8 @@ export default function AttendanceReportsPage() {
 
         {ranksLoading ? (
           <LoadingBlock />
+        ) : ranksQuery.isError ? (
+          <LoadFailed query={ranksQuery} />
         ) : !rankings.length ? (
           <EmptyState title="لا توجد سجلات في هذه الفترة" />
         ) : (
@@ -255,10 +272,10 @@ export default function AttendanceReportsPage() {
                         {r.student_code}
                       </Text>
                     </Td>
-                    <Td>{r.present + r.late}</Td>
+                    <Td>{r.present}</Td>
                     <Td>{r.absent}</Td>
                     <Td>{r.late}</Td>
-                    <Td>{r.attendance_rate}%</Td>
+                    <Td>{r.total_days ? `${r.attendance_rate}%` : "—"}</Td>
                   </Tr>
                 ))}
               </Tbody>

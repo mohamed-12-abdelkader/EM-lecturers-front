@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "../../api/centerMgmtApi";
 
 export const centerMgmtKeys = {
@@ -75,6 +76,7 @@ export function useGroups(params = {}) {
   return useQuery({
     queryKey: centerMgmtKeys.groups(params),
     queryFn: () => api.fetchGroups(params),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -122,6 +124,7 @@ export function useStudents(params = {}) {
   return useQuery({
     queryKey: centerMgmtKeys.students(params),
     queryFn: () => api.fetchStudents(params),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -157,12 +160,45 @@ export function useGroupAttendanceReport(groupId, params = {}) {
   });
 }
 
-export function useAttendance(params = {}) {
+/** صفوف الحضور من أي شكل يرجّعه الـ API. */
+export function attendanceRows(data) {
+  if (Array.isArray(data)) return data;
+  return data?.items || data?.records || data?.attendance || [];
+}
+
+export function useAttendance(params = {}, options = {}) {
   return useQuery({
     queryKey: centerMgmtKeys.attendance(params),
     queryFn: () => api.fetchAttendance(params),
-    enabled: Boolean(params.group_id || params.groupId),
+    enabled: Boolean((params.group_id || params.groupId) && params.date),
+    ...options,
   });
+}
+
+/**
+ * يحدّث كاش حضور الحصة بالصفوف المسجّلة بدل إعادة تحميل القائمة بعد كل كارت.
+ * يلغي أي تحميل جارٍ لأنه بدأ قبل التسجيل وكان سيمسحه من الشاشة.
+ */
+export function useAttendanceCache() {
+  const qc = useQueryClient();
+  const patchRows = useCallback(
+    async (params, rows) => {
+      const key = centerMgmtKeys.attendance(params);
+      if (!rows.length || qc.getQueryData(key) === undefined) return;
+      await qc.cancelQueries({ queryKey: key });
+      qc.setQueryData(key, (data) => {
+        const byStudent = new Map(attendanceRows(data).map((r) => [Number(r.student_id), r]));
+        rows.forEach((row) => {
+          const id = Number(row.student_id);
+          byStudent.set(id, { ...byStudent.get(id), ...row });
+        });
+        return [...byStudent.values()];
+      });
+    },
+    [qc],
+  );
+  const refreshAll = useCallback(() => invalidateAttendance(qc), [qc]);
+  return { patchRows, refreshAll };
 }
 
 export function useBillingMonths() {
@@ -184,6 +220,7 @@ export function usePayments(params = {}) {
   return useQuery({
     queryKey: centerMgmtKeys.payments(params),
     queryFn: () => api.fetchPayments(params),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -276,6 +313,7 @@ export function useWeeklyAttendance(params = {}, enabled = true) {
   return useQuery({
     queryKey: centerMgmtKeys.weeklyAttendance(params),
     queryFn: () => api.fetchWeeklyAttendance(params),
+    placeholderData: keepPreviousData,
     enabled,
   });
 }
@@ -284,6 +322,7 @@ export function useAttendanceStats(params = {}, enabled = true) {
   return useQuery({
     queryKey: centerMgmtKeys.attendanceStats(params),
     queryFn: () => api.fetchAttendanceStats(params),
+    placeholderData: keepPreviousData,
     enabled,
   });
 }
@@ -292,36 +331,39 @@ export function useAttendanceRankings(params = {}, enabled = true) {
   return useQuery({
     queryKey: centerMgmtKeys.attendanceRankings(params),
     queryFn: () => api.fetchAttendanceRankings(params),
+    placeholderData: keepPreviousData,
     enabled,
   });
 }
 
+const ATTENDANCE_KEYS = [
+  "attendance",
+  "dashboard",
+  "student-attendance",
+  "student-attendance-report",
+  "group-attendance-report",
+  "weekly-attendance",
+  "attendance-stats",
+  "attendance-rankings",
+];
+
+function invalidateAttendance(qc) {
+  ATTENDANCE_KEYS.forEach((key) =>
+    qc.invalidateQueries({ queryKey: [...centerMgmtKeys.all, key] }),
+  );
+}
+
 export function useAttendanceMutations() {
   const qc = useQueryClient();
-  const invalidate = () => {
-    qc.invalidateQueries({ queryKey: [...centerMgmtKeys.all, "attendance"] });
-    qc.invalidateQueries({ queryKey: [...centerMgmtKeys.all, "dashboard"] });
-    qc.invalidateQueries({ queryKey: [...centerMgmtKeys.all, "student-attendance"] });
-    qc.invalidateQueries({ queryKey: [...centerMgmtKeys.all, "student-attendance-report"] });
-    qc.invalidateQueries({ queryKey: [...centerMgmtKeys.all, "group-attendance-report"] });
-    qc.invalidateQueries({ queryKey: [...centerMgmtKeys.all, "weekly-attendance"] });
-    qc.invalidateQueries({ queryKey: [...centerMgmtKeys.all, "attendance-stats"] });
-    qc.invalidateQueries({ queryKey: [...centerMgmtKeys.all, "attendance-rankings"] });
-  };
+  const invalidate = () => invalidateAttendance(qc);
 
   return {
-    scan: useMutation({
-      mutationFn: api.scanAttendance,
-      onSuccess: invalidate,
-    }),
     record: useMutation({
       mutationFn: api.recordManualAttendance,
       onSuccess: invalidate,
     }),
-    bulk: useMutation({
-      mutationFn: api.bulkRecordAttendance,
-      onSuccess: invalidate,
-    }),
+    /** الصفحة تحدّث الكاش بالنتيجة ثم تستدعي refreshAll بنفسها. */
+    bulk: useMutation({ mutationFn: api.bulkRecordAttendance }),
   };
 }
 

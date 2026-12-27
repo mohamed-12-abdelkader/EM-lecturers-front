@@ -1,62 +1,37 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Badge,
   Box,
   Button,
-  Checkbox,
   Flex,
   FormControl,
   FormLabel,
   HStack,
-  Icon,
   Input,
   InputGroup,
   InputLeftElement,
-  Modal,
-  ModalBody,
-  ModalCloseButton,
-  ModalContent,
-  ModalHeader,
-  ModalOverlay,
   Select,
   SimpleGrid,
-  Table,
-  TableContainer,
-  Tbody,
-  Td,
+  Switch,
   Text,
-  Textarea,
-  Th,
-  Thead,
-  Tr,
   useColorModeValue,
-  useDisclosure,
   useToast,
   VStack,
-  Wrap,
-  WrapItem,
-  Progress,
-  Circle,
 } from "@chakra-ui/react";
 import {
-  FaCalendarAlt,
-  FaCheck,
-  FaCheckCircle,
   FaCheckDouble,
-  FaClock,
+  FaExclamationTriangle,
   FaLayerGroup,
   FaQrcode,
+  FaRedo,
   FaSave,
-  FaTimes,
-  FaTimesCircle,
-  FaUserCheck,
-  FaUserInjured,
+  FaUndo,
   FaUsers,
 } from "react-icons/fa";
 import { FiSearch } from "react-icons/fi";
-import { Html5Qrcode } from "html5-qrcode";
 import {
+  attendanceRows,
   useAttendance,
+  useAttendanceCache,
   useAttendanceMutations,
   useCenterSettings,
   useGroupStudents,
@@ -66,573 +41,394 @@ import { apiErrorMessage } from "../../api/centerMgmtApi";
 import {
   ACCENT,
   ATTENDANCE_LABELS,
-  ATTENDANCE_MODE_LABELS,
   BRAND_ORANGE,
   field,
   formatDate,
-  parseQrScan,
-  studentCode,
-  studentName,
   todayISO,
 } from "./centerMgmtUtils";
-import {
-  DesktopOnly,
-  EmptyState,
-  ListCard,
-  LoadingBlock,
-  MobileOnly,
-  PageHeader,
-  PrimaryButton,
-  StatusBadge,
-  Surface,
-} from "./components/UiBits";
+import { EmptyState, LoadingBlock, PageHeader, PrimaryButton, Surface } from "./components/UiBits";
+import { SIDEBAR_W } from "./components/CenterLayout";
+import AttendanceScanner from "./attendance/AttendanceScanner";
+import StudentList from "./attendance/StudentList";
+import { warmUpQrDecoder } from "./attendance/qrDecoder";
+import { primeScanAudio, scanFeedback } from "./attendance/scanFeedback";
+import { buildRosterIndex, isScheduledDay, resolveInput } from "./attendance/scanLogic";
+import { buildSession, filterItems, isAttended, UNRECORDED } from "./attendance/sessionModel";
+import { useScanQueue } from "./attendance/useScanQueue";
 
-const STATUS_KEYS = ["present", "absent", "late", "excused"];
-const EMPTY_STUDENTS = [];
+const EMPTY = [];
+const NO_EDITS = {};
+const GROUP_KEY = "center-attendance-group";
+const SCANNER_REFRESH_MS = 60_000;
 
-function buildRosterMap(students, todayData) {
-  const existing = Array.isArray(todayData)
-    ? todayData
-    : todayData?.items || todayData?.records || todayData?.attendance || [];
-  const byStudent = {};
-  existing.forEach((r) => {
-    const sid = field(r, "student_id", "studentId");
-    if (sid != null) byStudent[String(sid)] = field(r, "status") || "absent";
-  });
-  const map = {};
-  students.forEach((s) => {
-    map[String(s.id)] = byStudent[String(s.id)] || "absent";
-  });
-  return map;
-}
+const TILES = [
+  { key: "all", label: "الكل", color: "blue.500" },
+  { key: "present", label: "حاضر", color: "green.500" },
+  { key: "late", label: "متأخر", color: "orange.500" },
+  { key: "absent", label: "غائب", color: "red.500" },
+  { key: "excused", label: "بعذر", color: "purple.500" },
+  { key: UNRECORDED, label: "لم يُسجَّل", color: "gray.400" },
+];
 
-const STATUS_BTNS = {
-  present: { icon: FaCheck, label: "ح", title: "حاضر", active: "green.500", soft: "green.50" },
-  absent: { icon: FaTimes, label: "غ", title: "غائب", active: "red.500", soft: "red.50" },
-  late: { icon: FaClock, label: "ت", title: "متأخر", active: "orange.500", soft: "orange.50" },
-  excused: { icon: FaUserInjured, label: "ع", title: "بعذر", active: "purple.500", soft: "purple.50" },
+const readSavedGroup = () => {
+  try {
+    return sessionStorage.getItem(GROUP_KEY) || "";
+  } catch {
+    return "";
+  }
 };
 
-function initials(name) {
-  const parts = String(name || "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (!parts.length) return "؟";
-  if (parts.length === 1) return parts[0].slice(0, 1);
-  return `${parts[0].slice(0, 1)}${parts[1].slice(0, 1)}`;
-}
-
-function playScanTone(ok) {
+const saveGroup = (id) => {
   try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.value = ok ? 880 : 240;
-    gain.gain.value = 0.0001;
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    const now = ctx.currentTime;
-    gain.gain.exponentialRampToValueAtTime(0.09, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + (ok ? 0.16 : 0.32));
-    osc.start(now);
-    osc.stop(now + (ok ? 0.18 : 0.34));
-    setTimeout(() => ctx.close().catch(() => {}), 500);
+    sessionStorage.setItem(GROUP_KEY, id);
   } catch {
     /* ignore */
   }
-}
+};
 
-function vibrateScan(ok) {
-  try {
-    if (navigator.vibrate) navigator.vibrate(ok ? [40, 30, 40] : [120, 60, 120]);
-  } catch {
-    /* ignore */
-  }
-}
+const without = (edits, studentId) =>
+  Object.fromEntries(Object.entries(edits).filter(([id]) => Number(id) !== studentId));
 
-function StatusPicker({ value, onChange, size = "md" }) {
-  const idleBg = useColorModeValue("gray.100", "whiteAlpha.100");
-  const idleColor = useColorModeValue("gray.600", "gray.300");
-  const btnSize = size === "sm" ? "34px" : "38px";
+const timeOf = (value) =>
+  value
+    ? new Date(value).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" })
+    : "";
 
-  return (
-    <HStack spacing={1.5} flexShrink={0}>
-      {STATUS_KEYS.map((key) => {
-        const cfg = STATUS_BTNS[key];
-        const active = value === key;
-        return (
-          <Button
-            key={key}
-            type="button"
-            title={cfg.title}
-            aria-label={cfg.title}
-            minW={btnSize}
-            h={btnSize}
-            px={0}
-            borderRadius="xl"
-            fontWeight="black"
-            fontSize="xs"
-            borderWidth="1.5px"
-            borderColor={active ? cfg.active : "transparent"}
-            bg={active ? cfg.active : idleBg}
-            color={active ? "white" : idleColor}
-            boxShadow={active ? "sm" : "none"}
-            transition="all 0.15s ease"
-            _hover={{ bg: active ? cfg.active : cfg.soft, transform: "translateY(-1px)" }}
-            onClick={() => onChange(key)}
-          >
-            {cfg.label}
-          </Button>
-        );
-      })}
-    </HStack>
-  );
-}
-
-function SummaryStat({ label, value, scheme, icon, total }) {
-  const bg = useColorModeValue(`${scheme}.50`, "whiteAlpha.100");
-  const border = useColorModeValue(`${scheme}.100`, "whiteAlpha.200");
-  const valueColor = useColorModeValue("gray.900", "white");
-  const trackBg = useColorModeValue("blackAlpha.100", "whiteAlpha.200");
-  const pct = total > 0 ? Math.round((Number(value) / total) * 100) : 0;
-
+function StatusTile({ tile, value, active, onClick }) {
+  const border = useColorModeValue("gray.200", "gray.700");
+  const bg = useColorModeValue("white", "gray.800");
+  const activeBg = useColorModeValue("blue.50", "whiteAlpha.200");
+  const muted = useColorModeValue("gray.600", "gray.400");
   return (
     <Box
-      p={{ base: 3, md: 3.5 }}
-      borderRadius="2xl"
-      bg={bg}
+      as="button"
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      textAlign="start"
+      px={3.5}
+      py={2.5}
+      borderRadius="xl"
       borderWidth="1px"
-      borderColor={border}
-      minW={0}
+      borderColor={active ? ACCENT : border}
+      bg={active ? activeBg : bg}
+      _focusVisible={{ boxShadow: "outline" }}
+      data-tile={tile.key}
     >
-      <Flex justify="space-between" align="flex-start" mb={2} gap={2}>
-        <Box minW={0}>
-          <Text fontSize="10px" fontWeight="bold" color={`${scheme}.600`} mb={0.5}>
-            {label}
-          </Text>
-          <Text fontSize={{ base: "xl", md: "2xl" }} fontWeight="black" color={valueColor} lineHeight="1">
-            {value}
-          </Text>
-        </Box>
-        <Flex
-          w={8}
-          h={8}
-          borderRadius="lg"
-          bg="white"
-          _dark={{ bg: "blackAlpha.400" }}
-          align="center"
-          justify="center"
-          flexShrink={0}
-        >
-          <Icon as={icon} color={`${scheme}.500`} boxSize={3.5} />
-        </Flex>
-      </Flex>
-      <Progress
-        value={pct}
-        size="xs"
-        borderRadius="full"
-        colorScheme={scheme}
-        bg={trackBg}
-      />
-      <Text fontSize="10px" color="gray.500" mt={1.5} fontWeight="semibold">
-        {pct}% من المجموعة
+      <HStack spacing={2}>
+        <Box w="8px" h="8px" borderRadius="full" bg={tile.color} flexShrink={0} />
+        <Text fontSize="xs" color={muted} noOfLines={1}>
+          {tile.label}
+        </Text>
+      </HStack>
+      <Text fontSize="2xl" fontWeight="black" lineHeight="1.3">
+        {value}
       </Text>
     </Box>
   );
 }
 
-function StudentRow({ student, index, status, isDirty, onChange }) {
-  const meta = ATTENDANCE_LABELS[status] || ATTENDANCE_LABELS.absent;
-  const muted = useColorModeValue("gray.500", "gray.400");
-  const avatarBg = useColorModeValue(`${meta.scheme}.100`, "whiteAlpha.200");
-  const name = studentName(student);
-
-  return (
-    <ListCard p={3.5}>
-      <Flex align="center" gap={3}>
-        <Circle size="40px" bg={avatarBg} color={`${meta.scheme}.700`} fontWeight="black" fontSize="xs" flexShrink={0}>
-          {initials(name)}
-        </Circle>
-        <Box flex={1} minW={0}>
-          <HStack spacing={2} mb={0.5}>
-            <Text fontSize="10px" color={muted} fontWeight="bold">
-              #{index + 1}
-            </Text>
-            {isDirty ? (
-              <Badge colorScheme="orange" borderRadius="full" fontSize="9px">
-                معدّل
-              </Badge>
-            ) : (
-              <StatusBadge scheme={meta.scheme}>{meta.label}</StatusBadge>
-            )}
-          </HStack>
-          <Text fontWeight="bold" fontSize="sm" noOfLines={1}>
-            {name}
-          </Text>
-          <Text fontSize="10px" fontFamily="mono" color={muted}>
-            {studentCode(student)}
-          </Text>
-        </Box>
-        <StatusPicker value={status} onChange={(v) => onChange(student.id, v)} size="sm" />
-      </Flex>
-    </ListCard>
-  );
-}
-
 export default function AttendancePage() {
   const toast = useToast();
-  const { data: groupsData } = useGroups({ limit: 100, status: "active" });
-  const groups = groupsData?.items || [];
+  const { data: groupsData, isLoading: loadingGroups } = useGroups({ limit: 100, status: "active" });
+  const groups = groupsData?.items || EMPTY;
+  const { data: settings } = useCenterSettings();
 
-  const { isOpen: isQrOpen, onOpen: onQrOpen, onClose: onQrClose } = useDisclosure();
-
-  const [groupId, setGroupId] = useState("");
-  const [date, setDate] = useState(todayISO());
+  const [chosenGroup, setChosenGroup] = useState(readSavedGroup);
+  const [date, setDate] = useState(todayISO);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [manualToken, setManualToken] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [scanStatus, setScanStatus] = useState("present");
-  const [scanning, setScanning] = useState(false);
-  const [scanFeedback, setScanFeedback] = useState(null);
-  const [scanBusy, setScanBusy] = useState(false);
-  const [allowException, setAllowException] = useState(false);
-  const [bulkMap, setBulkMap] = useState({});
-  const [baselineMap, setBaselineMap] = useState({});
-  const scannerRef = useRef(null);
-  const lastScanRef = useRef("");
-  const scanBusyRef = useRef(false);
-  const feedbackTimerRef = useRef(null);
+  const [scanResult, setScanResult] = useState(null);
+  // كل حصة (مجموعة + تاريخ) لها تعديلاتها، فالتنقل بين المجموعات لا يضيّعها
+  const [editsBySession, setEditsBySession] = useState({});
+  const [exceptions, setExceptions] = useState({});
 
-  const stickyBg = useColorModeValue("white", "gray.900");
-  const stickyBorder = useColorModeValue("gray.200", "gray.700");
-  const muted = useColorModeValue("gray.500", "gray.400");
-  const titleColor = useColorModeValue("gray.900", "white");
-  const tableHeadBg = useColorModeValue("gray.50", "whiteAlpha.50");
-  const searchBg = useColorModeValue("gray.50", "whiteAlpha.50");
-  const chipIdle = useColorModeValue("gray.100", "whiteAlpha.100");
-  const sessionBg = useColorModeValue("blue.50", "whiteAlpha.100");
-  const scannerFrame = useColorModeValue("gray.900", "black");
-  const rowHover = useColorModeValue("gray.50", "whiteAlpha.50");
-  const dirtyRowBg = useColorModeValue("orange.50", "orange.900");
-  const dirtyBannerBg = useColorModeValue("orange.50", "orange.900");
+  const muted = useColorModeValue("gray.600", "gray.400");
+  const border = useColorModeValue("gray.200", "gray.700");
+  const barBg = useColorModeValue("white", "gray.900");
+  const warnBg = useColorModeValue("orange.50", "rgba(221,107,32,.16)");
+  const errorBg = useColorModeValue("red.50", "rgba(229,62,62,.16)");
 
-  const selectedGroup = groups.find((g) => String(g.id) === String(groupId));
+  // المحفوظة، ثم المجموعة الوحيدة، ثم المجموعة الوحيدة اللي ميعادها النهارده
+  const groupId = useMemo(() => {
+    if (!groups.length) return "";
+    if (groups.some((g) => String(g.id) === String(chosenGroup))) return String(chosenGroup);
+    if (groups.length === 1) return String(groups[0].id);
+    const today = groups.filter((g) => isScheduledDay(g.days, todayISO()));
+    return today.length === 1 ? String(today[0].id) : "";
+  }, [groups, chosenGroup]);
 
-  const attendanceParams = useMemo(
-    () => ({ group_id: groupId || undefined, date: date || undefined }),
-    [groupId, date],
-  );
+  const group = groups.find((g) => String(g.id) === groupId);
+  const session = `${groupId}|${date}`;
+  const edits = editsBySession[session] || NO_EDITS;
+  const allowException = Boolean(exceptions[session]);
 
-  const { data: todayData, isLoading: loadingToday, refetch } = useAttendance(attendanceParams);
-  const { data: studentsData, isLoading: loadingStudents } = useGroupStudents(groupId);
-  const groupStudents = studentsData ?? EMPTY_STUDENTS;
-  const { scan, bulk } = useAttendanceMutations();
+  const params = useMemo(() => ({ group_id: groupId || undefined, date: date || undefined }), [groupId, date]);
+  const attendance = useAttendance(params, {
+    refetchInterval: scannerOpen ? SCANNER_REFRESH_MS : false,
+  });
+  const roster = useGroupStudents(groupId);
+  const students = roster.data ?? EMPTY;
+  const rows = useMemo(() => attendanceRows(attendance.data), [attendance.data]);
+  const { bulk } = useAttendanceMutations();
+  const { patchRows, refreshAll } = useAttendanceCache();
 
-  const serverMap = useMemo(
-    () => buildRosterMap(groupStudents, todayData),
-    [groupStudents, todayData],
-  );
+  const scannerOpenRef = useRef(false);
+  scannerOpenRef.current = scannerOpen;
 
-  const rosterSyncKey = useMemo(
-    () => `${groupId}|${date}|${JSON.stringify(serverMap)}`,
-    [groupId, date, serverMap],
-  );
-
-  const lastRosterSyncRef = useRef("");
-
-  useEffect(() => {
-    if (lastRosterSyncRef.current === rosterSyncKey) return;
-    lastRosterSyncRef.current = rosterSyncKey;
-    setBulkMap(serverMap);
-    setBaselineMap(serverMap);
-  }, [rosterSyncKey, serverMap]);
-
-  useEffect(() => {
-    return () => {
-      if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
-      if (scannerRef.current) {
-        scannerRef.current.stop().catch(() => {});
-        scannerRef.current.clear().catch(() => {});
-        scannerRef.current = null;
-      }
-    };
+  const setEdits = useCallback((key, update) => {
+    setEditsBySession((all) => {
+      const next = update(all[key] || NO_EDITS);
+      const copy = { ...all };
+      if (Object.keys(next).length) copy[key] = next;
+      else delete copy[key];
+      return copy;
+    });
   }, []);
 
-  const showScanFeedback = (feedback) => {
-    setScanFeedback(feedback);
-    if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
-    feedbackTimerRef.current = window.setTimeout(() => {
-      setScanFeedback(null);
-    }, feedback?.ok ? 2200 : 3200);
-  };
+  const dropEdit = useCallback(
+    (key, studentId) =>
+      setEdits(key, (current) =>
+        current[studentId] ? without(current, studentId) : current,
+      ),
+    [setEdits],
+  );
 
-  const draftCounts = useMemo(() => {
-    const acc = { present: 0, absent: 0, late: 0, excused: 0 };
-    Object.values(bulkMap).forEach((st) => {
-      if (acc[st] != null) acc[st] += 1;
-    });
-    return acc;
-  }, [bulkMap]);
-
-  const totalStudents = groupStudents.length;
-  const attendanceRate =
-    totalStudents > 0 ? Math.round((draftCounts.present / totalStudents) * 100) : 0;
-
-  const isDirty = useMemo(() => {
-    const ids = new Set([...Object.keys(bulkMap), ...Object.keys(baselineMap)]);
-    for (const id of ids) {
-      if ((bulkMap[id] || "absent") !== (baselineMap[id] || "absent")) return true;
-    }
-    return false;
-  }, [bulkMap, baselineMap]);
-
-  const dirtyCount = useMemo(() => {
-    let n = 0;
-    const ids = new Set([...Object.keys(bulkMap), ...Object.keys(baselineMap)]);
-    for (const id of ids) {
-      if ((bulkMap[id] || "absent") !== (baselineMap[id] || "absent")) n += 1;
-    }
-    return n;
-  }, [bulkMap, baselineMap]);
-
-  const filteredStudents = useMemo(() => {
-    let list = groupStudents;
-    const q = search.trim().toLowerCase();
-    if (q) {
-      list = list.filter((s) => {
-        const name = String(studentName(s)).toLowerCase();
-        const code = String(studentCode(s)).toLowerCase();
-        const phone = String(field(s, "phone") || "").toLowerCase();
-        return name.includes(q) || code.includes(q) || phone.includes(q);
-      });
-    }
-    if (statusFilter === "dirty") {
-      list = list.filter(
-        (s) =>
-          (bulkMap[String(s.id)] || "absent") !== (baselineMap[String(s.id)] || "absent"),
-      );
-    } else if (statusFilter !== "all") {
-      list = list.filter((s) => (bulkMap[String(s.id)] || "absent") === statusFilter);
-    }
-    return list;
-  }, [groupStudents, search, statusFilter, bulkMap, baselineMap]);
-
-  const setStatus = (studentId, status) => {
-    setBulkMap((m) => ({ ...m, [String(studentId)]: status }));
-  };
-
-  const markAll = (status) => {
-    const next = {};
-    groupStudents.forEach((s) => {
-      next[String(s.id)] = status;
-    });
-    setBulkMap(next);
-  };
-
-  const submitScan = async (raw) => {
-    if (scanBusyRef.current) return;
-    if (!groupId) {
-      playScanTone(false);
-      vibrateScan(false);
-      showScanFeedback({
-        ok: false,
-        title: "اختر المجموعة أولاً",
-        description: "حدّد المجموعة قبل مسح البطاقة",
-      });
-      toast({
-        id: "scan-need-group",
-        title: "اختر المجموعة أولاً",
-        status: "warning",
-        duration: 2800,
-        isClosable: true,
-        position: "top",
-      });
-      return;
-    }
-    const parsed = parseQrScan(raw);
-    if (!parsed?.qr_token && !parsed?.qr_payload) {
-      playScanTone(false);
-      vibrateScan(false);
-      showScanFeedback({
-        ok: false,
-        title: "رمز QR غير صالح",
-        description: "قرّب البطاقة وثبّتها أمام الكاميرا",
-      });
-      toast({
-        id: "scan-invalid",
-        title: "رمز QR غير صالح",
-        description: "تأكد أن الكود واضح على البطاقة",
-        status: "warning",
-        duration: 3000,
-        isClosable: true,
-        position: "top",
-      });
-      return;
-    }
-
-    scanBusyRef.current = true;
-    setScanBusy(true);
-    try {
-      const payload = {
-        group_id: Number(groupId),
-        attendance_date: date,
-        status: scanStatus,
-        allow_exception: allowException || undefined,
-      };
-      if (parsed.qr_token) payload.qr_token = parsed.qr_token;
-      if (parsed.qr_payload) payload.qr_payload = parsed.qr_payload;
-
-      const result = await scan.mutateAsync(payload);
-      const name = studentName(result?.student) || "طالب";
-      const code = studentCode(result?.student);
-      const statusMeta = ATTENDANCE_LABELS[scanStatus] || ATTENDANCE_LABELS.present;
-      const sid = field(result?.student, "id") ?? field(result, "student_id", "studentId");
-      if (sid != null) setBulkMap((m) => ({ ...m, [String(sid)]: scanStatus }));
-
-      playScanTone(true);
-      vibrateScan(true);
-      showScanFeedback({
-        ok: true,
-        title: name,
-        description: `${statusMeta.label}${code && code !== "—" ? ` · كود ${code}` : ""}`,
-      });
-      toast({
-        id: `scan-ok-${sid || name}`,
-        title: `تم تسجيل ${statusMeta.label}`,
-        description: code && code !== "—" ? `${name} · كود ${code}` : name,
-        status: "success",
-        duration: 2600,
-        isClosable: true,
-        position: "top",
-        variant: "solid",
-      });
-      setManualToken("");
-      refetch();
-    } catch (err) {
-      const message = apiErrorMessage(err) || "تعذر تسجيل الحضور";
-      playScanTone(false);
-      vibrateScan(false);
-      showScanFeedback({
-        ok: false,
-        title: "لم يتم التسجيل",
-        description: message,
-      });
-      toast({
-        id: "scan-fail",
-        title: "لم يتم تسجيل الحضور",
-        description: message,
-        status: "error",
-        duration: 4200,
-        isClosable: true,
-        position: "top",
-        variant: "solid",
-      });
-    } finally {
-      scanBusyRef.current = false;
-      setScanBusy(false);
-    }
-  };
-
-  const startScanner = async () => {
-    if (!groupId || scannerRef.current) return;
-    try {
-      const scanner = new Html5Qrcode("teacher-center-qr-reader");
-      scannerRef.current = scanner;
-      setScanning(true);
-      await scanner.start(
-        { facingMode: "environment" },
-        {
-          fps: 12,
-          qrbox: (viewW, viewH) => {
-            const edge = Math.floor(Math.min(viewW, viewH) * 0.72);
-            return { width: edge, height: edge };
+  const handleSettled = useCallback(
+    async (entry, result) => {
+      const [entryGroup, entryDate] = entry.session.split("|");
+      if (result?.attendance) {
+        await patchRows({ group_id: entryGroup, date: entryDate }, [
+          {
+            ...result.attendance,
+            student_name: result.student?.full_name || entry.name,
+            student_code: result.student?.student_code || entry.code,
           },
-          aspectRatio: 1,
-          disableFlip: false,
-        },
-        async (decoded) => {
-          if (!decoded || decoded === lastScanRef.current || scanBusyRef.current) return;
-          lastScanRef.current = decoded;
-          await submitScan(decoded);
-          window.setTimeout(() => {
-            lastScanRef.current = "";
-          }, 2200);
-        },
-        () => {},
-      );
-    } catch (err) {
-      setScanning(false);
-      playScanTone(false);
-      showScanFeedback({
-        ok: false,
-        title: "تعذر فتح الكاميرا",
-        description: err?.message || "اسمح بالوصول للكاميرا ثم أعد المحاولة",
-      });
-      toast({
-        id: "scan-camera",
-        title: "تعذر فتح الكاميرا",
-        description: err?.message,
-        status: "error",
-        duration: 4000,
-        isClosable: true,
-        position: "top",
-      });
-    }
-  };
-
-  const stopScanner = async () => {
-    if (scannerRef.current) {
-      try {
-        await scannerRef.current.stop();
-        await scannerRef.current.clear();
-      } catch {
-        /* ignore */
+        ]);
       }
-      scannerRef.current = null;
-    }
-    setScanning(false);
-  };
+      if (!scannerOpenRef.current && result) refreshAll();
 
-  const handleQrClose = () => {
-    stopScanner();
-    setScanFeedback(null);
-    setScanBusy(false);
-    scanBusyRef.current = false;
-    onQrClose();
-  };
+      if (entry.state === "failed") {
+        scanFeedback("error");
+        setScanResult({
+          kind: "error",
+          title: entry.name || "لم يُسجَّل",
+          detail: entry.message,
+          at: Date.now(),
+        });
+        return;
+      }
+      if (entry.known) return; // النتيجة ظهرت بالفعل لحظة المسح
+      const already = entry.state === "already";
+      scanFeedback(already ? "already" : "ok");
+      setScanResult((current) =>
+        current?.key && current.key !== entry.key
+          ? current
+          : {
+              kind: already ? "already" : "ok",
+              title: entry.name,
+              detail: [
+                already ? "مسجّل بالفعل" : ATTENDANCE_LABELS[entry.status].label,
+                entry.guest ? "من مجموعة أخرى" : null,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+              key: entry.key,
+              at: Date.now(),
+            },
+      );
+    },
+    [patchRows, refreshAll],
+  );
 
-  const openQrModal = () => {
-    if (!groupId) {
-      toast({ title: "اختر المجموعة أولاً", status: "warning", duration: 2500 });
-      return;
-    }
-    onQrOpen();
-  };
+  const { entries, enqueue, busy } = useScanQueue({ onSettled: handleSettled });
+  const sessionEntries = useMemo(() => entries.filter((e) => e.session === session), [entries, session]);
+  const failedCount = sessionEntries.filter((e) => e.state === "failed" && e.canRetry).length;
+
+  const pending = useMemo(() => {
+    const map = new Map();
+    sessionEntries.forEach((e) => {
+      if (e.studentId && (e.state === "saving" || e.state === "waiting")) {
+        map.set(Number(e.studentId), { status: e.status, at: e.at });
+      }
+    });
+    return map;
+  }, [sessionEntries]);
+
+  const model = useMemo(
+    () => buildSession({ students, rows, pending, edits, date }),
+    [students, rows, pending, edits, date],
+  );
+  const index = useMemo(() => buildRosterIndex(students), [students]);
+  const numericCodes = useMemo(
+    () => students.every((s) => /^\d*$/.test(String(s.student_code ?? ""))),
+    [students],
+  );
+
+  const ready = Boolean(groupId) && Boolean(date) && attendance.isSuccess && roster.isSuccess;
+  const scheduleBlocked =
+    Boolean(group) &&
+    Boolean(date) &&
+    settings?.attendance_mode === "group_schedule" &&
+    !isScheduledDay(group.days, date);
 
   useEffect(() => {
-    if (!isQrOpen || !groupId) return undefined;
-    const timer = window.setTimeout(() => {
-      startScanner();
-    }, 350);
-    return () => {
-      window.clearTimeout(timer);
-      stopScanner();
+    warmUpQrDecoder();
+  }, []);
+
+  // الخروج من الصفحة والكاميرا مفتوحة: باقي الصفحات تعرض الأرقام الجديدة
+  useEffect(
+    () => () => {
+      if (!scannerOpenRef.current) return;
+      scannerOpenRef.current = false;
+      refreshAll();
+    },
+    [refreshAll],
+  );
+
+  const unsaved = busy || Object.keys(editsBySession).length > 0;
+  useEffect(() => {
+    if (!unsaved) return undefined;
+    const warn = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
     };
-  }, [isQrOpen, groupId]);
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
 
-  const { data: centerSettings } = useCenterSettings();
-  const attendanceMode = centerSettings?.attendance_mode || "group_schedule";
+  /* ------------------------------------------------------------------ المسح */
 
-  const handleBulkSave = async () => {
-    if (!groupId) return;
-    const records = Object.entries(bulkMap).map(([student_id, status]) => ({
-      student_id: Number(student_id),
-      status,
-    }));
+  const liveRef = useRef(null);
+  liveRef.current = { model, index, session, groupId, date, scanStatus, allowException, scheduleBlocked };
+
+  const showResult = (kind, title, detail, key) => {
+    if (kind !== "pending") scanFeedback(kind);
+    setScanResult({ kind, title, detail, key, at: Date.now() });
+  };
+
+  const submit = useCallback(
+    (text, fromCamera) => {
+      const live = liveRef.current;
+      const input = resolveInput(text, live.index);
+      if (!input) return;
+
+      if (input.code && !input.student && fromCamera && !/^[\w-]{1,24}$/.test(input.code)) {
+        showResult("error", "هذا ليس كارت طالب", "وجّه الكاميرا لكود الكارت");
+        return;
+      }
+      if (input.ambiguous) {
+        showResult("error", `الكود ${input.code} لأكثر من طالب`, "امسح الكارت أو سجّله من القائمة بالاسم");
+        return;
+      }
+      if (live.scheduleBlocked && !live.allowException) {
+        showResult("error", "اليوم ليس من مواعيد المجموعة", "فعّل الاستثناء تحت الكاميرا ثم امسح مرة أخرى");
+        return;
+      }
+
+      const student = input.student;
+      const known = student && live.model.roster.find((item) => item.id === Number(student.id));
+      if (known && isAttended(known.recorded)) {
+        dropEdit(live.session, known.id);
+        const time = timeOf(known.checkedInAt);
+        showResult(
+          "already",
+          known.name,
+          `مسجّل بالفعل: ${ATTENDANCE_LABELS[known.recorded].label}${time ? ` ${time}` : ""}`,
+        );
+        return;
+      }
+
+      const key = `${live.session}|${known?.id ?? input.token ?? input.code}`;
+      if (known) {
+        dropEdit(live.session, known.id);
+        showResult("ok", known.name, `${ATTENDANCE_LABELS[live.scanStatus].label} · كود ${known.code}`, key);
+      } else {
+        showResult("pending", "جارٍ التحقق من الكارت", "الطالب ليس في قائمة المجموعة", key);
+      }
+
+      enqueue({
+        key,
+        session: live.session,
+        known: Boolean(known),
+        studentId: known?.id ?? null,
+        name: known?.name || "",
+        code: known?.code || input.code || "",
+        status: live.scanStatus,
+        payload: {
+          group_id: Number(live.groupId),
+          attendance_date: live.date,
+          status: live.scanStatus,
+          allow_exception: live.allowException || undefined,
+          ...(input.token ? { qr_token: input.token } : { student_code: input.code }),
+        },
+      });
+    },
+    [dropEdit, enqueue],
+  );
+
+  const handleCameraCode = useCallback((text) => submit(text, true), [submit]);
+  const handleManualCode = useCallback((text) => submit(text, false), [submit]);
+  const handleRetry = useCallback(
+    (entry) =>
+      enqueue({
+        ...entry,
+        payload: {
+          ...entry.payload,
+          allow_exception: liveRef.current.allowException || entry.payload.allow_exception,
+        },
+      }),
+    [enqueue],
+  );
+
+  const openScanner = () => {
+    primeScanAudio();
+    setScanResult(null);
+    setScannerOpen(true);
+  };
+  const closeScanner = () => {
+    setScannerOpen(false);
+    refreshAll();
+  };
+
+  /* --------------------------------------------------------------- اليدوي */
+
+  const recordedRef = useRef(new Map());
+  recordedRef.current = useMemo(
+    () => new Map([...model.roster, ...model.guests].map((item) => [item.id, item.recorded])),
+    [model],
+  );
+
+  const setStatus = useCallback(
+    (studentId, status) =>
+      setEdits(session, (current) => {
+        // الضغط مرة ثانية على نفس التعديل، أو الرجوع للحالة المسجّلة، يلغي التعديل
+        if (current[studentId] === status || recordedRef.current.get(studentId) === status) {
+          return without(current, studentId);
+        }
+        return { ...current, [studentId]: status };
+      }),
+    [session, setEdits],
+  );
+
+  const markAll = (status, only) =>
+    setEdits(session, (current) => {
+      const next = { ...current };
+      model.roster.filter(only).forEach((item) => {
+        if (item.recorded === status) delete next[item.id];
+        else next[item.id] = status;
+      });
+      return next;
+    });
+
+  const save = async () => {
+    const autoAbsent = model.missing;
+    const records = [
+      ...model.dirty.map((item) => ({ student_id: item.id, status: item.status })),
+      ...autoAbsent.map((item) => ({ student_id: item.id, status: "absent", only_if_missing: true })),
+    ];
     if (!records.length) return;
     try {
       const result = await bulk.mutateAsync({
@@ -641,710 +437,372 @@ export default function AttendancePage() {
         allow_exception: allowException || undefined,
         records,
       });
-      const skipped = result?.skipped?.length || 0;
-      toast({
-        title: "تم حفظ الحضور",
-        description:
-          skipped > 0
-            ? `حاضر ${draftCounts.present} · غائب ${draftCounts.absent} · تم تخطي ${skipped}`
-            : `حاضر ${draftCounts.present} · غائب ${draftCounts.absent}`,
-        status: skipped > 0 ? "warning" : "success",
-        duration: 2800,
-      });
-      setBaselineMap({ ...bulkMap });
-      refetch();
+      const skipped = new Map((result?.skipped || []).map((s) => [Number(s.student_id), s.reason]));
+      const names = new Map([...model.roster, ...model.guests].map((item) => [item.id, item]));
+      await patchRows(
+        params,
+        (result?.records || []).map((row) => ({
+          ...row,
+          student_name: names.get(Number(row.student_id))?.name,
+          student_code: names.get(Number(row.student_id))?.code,
+        })),
+      );
+      // ما تخطّاه السيرفر يبقى ظاهراً كتعديل غير محفوظ، وما عُدّل أثناء الحفظ لا يضيع
+      const sent = new Map(records.map((r) => [r.student_id, r.status]));
+      setEdits(session, (current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(
+            ([id, status]) => skipped.has(Number(id)) || sent.get(Number(id)) !== status,
+          ),
+        ),
+      );
+      refreshAll();
+      toast(
+        skipped.size
+          ? {
+              title: `لم يُحفظ ${skipped.size} من ${records.length}`,
+              description: [...new Set(skipped.values())].join(" · "),
+              status: "warning",
+              duration: 7000,
+              isClosable: true,
+            }
+          : { title: "تم حفظ الحضور", status: "success", duration: 2000 },
+      );
     } catch (err) {
-      toast({ title: apiErrorMessage(err), status: "error", duration: 3000 });
+      toast({
+        title: "لم يُحفظ الحضور",
+        description: apiErrorMessage(err),
+        status: "error",
+        duration: 6000,
+        isClosable: true,
+      });
     }
   };
 
-  const filterChips = [
-    { key: "all", label: "الكل", count: totalStudents },
-    { key: "dirty", label: "غير محفوظ", count: dirtyCount },
-    ...STATUS_KEYS.map((k) => ({
-      key: k,
-      label: ATTENDANCE_LABELS[k].label,
-      count: draftCounts[k],
-    })),
-  ];
+  /* --------------------------------------------------------------- العرض */
+
+  const visible = useMemo(() => filterItems(model.roster, { search, status: filter }), [model, search, filter]);
+  const visibleGuests = useMemo(
+    () => filterItems(model.guests, { search, status: filter }),
+    [model, search, filter],
+  );
+  const tileValue = (key) => (key === "all" ? model.roster.length : model.counts[key]);
+  const missingCount = model.missing.length;
+  const canSave = ready && model.started && (model.dirty.length > 0 || missingCount > 0);
+  const loadError = attendance.error || roster.error;
+
+  const barText = !model.started
+    ? "امسح الكروت أو علّم الحضور من القائمة"
+    : model.dirty.length && missingCount
+      ? `${model.dirty.length} تعديل، و${missingCount} لم يُسجَّلوا سيُحفظون غياب`
+      : model.dirty.length
+        ? `${model.dirty.length} تعديل غير محفوظ`
+        : missingCount
+          ? `${missingCount} لم يُسجَّلوا. عند انتهاء الحصة سجّلهم غياب`
+          : model.counts[UNRECORDED]
+            ? `الحضور محفوظ. ${model.counts[UNRECORDED]} انضموا للمجموعة بعد تاريخ الحصة`
+            : "كل الحضور محفوظ";
 
   return (
-    <Box pb={{ base: groupId ? "108px" : 4, md: groupId && isDirty ? "96px" : 4 }}>
-      <PageHeader
-        title="تسجيل الحضور"
-        description={`جلسة سريعة: اختر المجموعة، امسح QR أو علّم يدوياً، ثم احفظ · النظام: ${ATTENDANCE_MODE_LABELS[attendanceMode] || attendanceMode}`}
-        actions={
-          groupId ? (
-            <PrimaryButton
-              leftIcon={<FaQrcode />}
-              onClick={openQrModal}
-              bg={BRAND_ORANGE}
-              _hover={{ bg: "#C05621" }}
-              display={{ base: "none", md: "inline-flex" }}
+    <Box pb={ready && students.length ? "150px" : 4}>
+      <PageHeader title="تسجيل الحضور" description="امسح كروت الطلاب، أو علّم الحضور من القائمة ثم احفظ" />
+
+      <Surface mb={4}>
+        <Flex gap={3} align="flex-end" direction={{ base: "column", md: "row" }}>
+          <FormControl flex={2}>
+            <FormLabel fontSize="xs" fontWeight="bold" color={muted} mb={1.5}>
+              المجموعة
+            </FormLabel>
+            <Select
+              placeholder={loadingGroups ? "جارٍ تحميل المجموعات" : "اختر المجموعة"}
+              value={groupId}
+              onChange={(e) => {
+                setChosenGroup(e.target.value);
+                saveGroup(e.target.value);
+                setSearch("");
+                setFilter("all");
+              }}
+              borderRadius="xl"
+              h="48px"
             >
-              مسح QR
-            </PrimaryButton>
-          ) : null
-        }
-      />
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {field(g, "name")}
+                  {isScheduledDay(g.days, date) ? " (ميعادها اليوم ده)" : ""}
+                </option>
+              ))}
+            </Select>
+          </FormControl>
+          <FormControl flex={1}>
+            <FormLabel fontSize="xs" fontWeight="bold" color={muted} mb={1.5}>
+              تاريخ الحصة
+            </FormLabel>
+            <Input
+              type="date"
+              value={date}
+              onChange={(e) => {
+                setDate(e.target.value);
+                setFilter("all");
+              }}
+              borderRadius="xl"
+              h="48px"
+            />
+          </FormControl>
+          <Button
+            leftIcon={<FaQrcode />}
+            onClick={openScanner}
+            isDisabled={!ready || !students.length}
+            h="48px"
+            px={8}
+            w={{ base: "full", md: "auto" }}
+            borderRadius="xl"
+            bg={BRAND_ORANGE}
+            color="white"
+            fontWeight="black"
+            flexShrink={0}
+            _hover={{ bg: "#C05621", _disabled: { bg: BRAND_ORANGE } }}
+          >
+            مسح الكروت
+          </Button>
+        </Flex>
 
-      {/* Session setup */}
-      <Surface p={0} overflow="hidden" mb={5}>
-        <Box
-          px={{ base: 4, md: 5 }}
-          py={3.5}
-          bg={sessionBg}
-          borderBottomWidth="1px"
-          borderColor={stickyBorder}
-        >
-          <HStack spacing={2} justify="space-between" flexWrap="wrap">
-            <HStack spacing={2}>
-              <Flex
-                w={9}
-                h={9}
-                borderRadius="xl"
-                bg="white"
-                _dark={{ bg: "gray.800" }}
-                align="center"
-                justify="center"
-                borderWidth="1px"
-                borderColor={stickyBorder}
-              >
-                <Icon as={FaUserCheck} color={ACCENT} boxSize={4} />
-              </Flex>
-              <Box>
-                <Text fontWeight="black" fontSize="sm" color={titleColor}>
-                  جلسة الحضور
-                </Text>
-                <Text fontSize="xs" color={muted}>
-                  {selectedGroup
-                    ? `${field(selectedGroup, "name")} · ${formatDate(date)}`
-                    : "حدّد المجموعة والتاريخ للبدء"}
-                </Text>
-              </Box>
-            </HStack>
-            {selectedGroup ? (
-              <HStack spacing={2}>
-                <Badge colorScheme="blue" borderRadius="full" px={2.5}>
-                  <HStack spacing={1}>
-                    <Icon as={FaUsers} boxSize={2.5} />
-                    <Text>{totalStudents} طالب</Text>
-                  </HStack>
-                </Badge>
-                {isDirty ? (
-                  <Badge colorScheme="orange" borderRadius="full" px={2.5}>
-                    {dirtyCount} تعديل
-                  </Badge>
-                ) : null}
-              </HStack>
-            ) : null}
-          </HStack>
-        </Box>
+        {scheduleBlocked ? (
+          <Flex as="label" align="center" gap={3} mt={3} px={4} py={3} borderRadius="xl" bg={warnBg} cursor="pointer">
+            <Switch
+              colorScheme="orange"
+              isChecked={allowException}
+              onChange={(e) => {
+                const { checked } = e.target;
+                setExceptions((all) => ({ ...all, [session]: checked }));
+              }}
+            />
+            <Text fontSize="sm">
+              هذا اليوم ليس من مواعيد المجموعة ({(group.days || []).join("، ") || "بدون مواعيد"}). فعّل
+              الاستثناء لتسجيل الحضور.
+            </Text>
+          </Flex>
+        ) : null}
 
-        <Box p={{ base: 4, md: 5 }}>
-          <SimpleGrid columns={{ base: 1, md: 2 }} spacing={4} mb={4}>
-            <FormControl isRequired>
-              <FormLabel fontSize="xs" fontWeight="bold" color={muted} mb={1.5}>
-                المجموعة
-              </FormLabel>
-              <Select
-                placeholder="اختر المجموعة"
-                value={groupId}
-                onChange={(e) => {
-                  setGroupId(e.target.value);
-                  setSearch("");
-                  setStatusFilter("all");
-                  if (isQrOpen) handleQrClose();
-                }}
-                borderRadius="xl"
-                size="md"
-                bg={searchBg}
-              >
-                {groups.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {field(g, "name")}
-                  </option>
-                ))}
-              </Select>
-            </FormControl>
-            <FormControl isRequired>
-              <FormLabel fontSize="xs" fontWeight="bold" color={muted} mb={1.5}>
-                تاريخ الحصة
-              </FormLabel>
-              <Input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                borderRadius="xl"
-                size="md"
-                bg={searchBg}
-              />
-            </FormControl>
-          </SimpleGrid>
-
-          <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3}>
-            <Button
-              leftIcon={<FaQrcode />}
-              onClick={openQrModal}
-              isDisabled={!groupId}
-              h="52px"
-              borderRadius="2xl"
-              bg={BRAND_ORANGE}
-              color="white"
-              fontWeight="black"
-              _hover={{ bg: "#C05621" }}
-              _disabled={{ opacity: 0.5, cursor: "not-allowed" }}
-            >
-              مسح QR بالكاميرا
+        {failedCount && !scannerOpen ? (
+          <Flex align="center" gap={3} mt={3} px={4} py={3} borderRadius="xl" bg={errorBg}>
+            <Box as={FaExclamationTriangle} color="red.500" flexShrink={0} />
+            <Text fontSize="sm" flex={1}>
+              {failedCount} كارت لم يُسجَّل
+            </Text>
+            <Button size="sm" colorScheme="red" variant="outline" onClick={openScanner}>
+              عرض
             </Button>
-            <Button
-              leftIcon={<FaCheckDouble />}
-              onClick={() => markAll("present")}
-              isDisabled={!groupId || !totalStudents}
-              h="52px"
-              borderRadius="2xl"
-              variant="outline"
-              borderColor={stickyBorder}
-              fontWeight="bold"
-            >
-              تعليم الكل حاضر
-            </Button>
-          </SimpleGrid>
-        </Box>
+          </Flex>
+        ) : null}
       </Surface>
 
-      {groupId ? (
-        <Box mb={5}>
-          <Flex justify="space-between" align="center" mb={3} gap={2}>
-            <Text fontWeight="black" fontSize="sm" color={titleColor}>
-              ملخص الجلسة
-            </Text>
-            <HStack spacing={2}>
-              <Text fontSize="xs" color={muted}>
-                نسبة الحضور
-              </Text>
-              <Badge
-                colorScheme={attendanceRate >= 70 ? "green" : attendanceRate >= 40 ? "orange" : "red"}
-                borderRadius="full"
-                px={2.5}
-              >
-                {attendanceRate}%
-              </Badge>
-            </HStack>
-          </Flex>
-          <SimpleGrid columns={{ base: 2, md: 4 }} spacing={3}>
-            <SummaryStat
-              label="حاضر"
-              value={draftCounts.present}
-              scheme="green"
-              icon={FaUserCheck}
-              total={totalStudents}
-            />
-            <SummaryStat
-              label="غائب"
-              value={draftCounts.absent}
-              scheme="red"
-              icon={FaTimes}
-              total={totalStudents}
-            />
-            <SummaryStat
-              label="متأخر"
-              value={draftCounts.late}
-              scheme="orange"
-              icon={FaClock}
-              total={totalStudents}
-            />
-            <SummaryStat
-              label="بعذر"
-              value={draftCounts.excused}
-              scheme="purple"
-              icon={FaUserInjured}
-              total={totalStudents}
-            />
-          </SimpleGrid>
-        </Box>
-      ) : null}
-
-      <Surface>
-        {!groupId ? (
+      {!groupId ? (
+        loadingGroups ? (
+          <LoadingBlock label="جارٍ تحميل المجموعات" />
+        ) : (
           <EmptyState
             icon={FaLayerGroup}
-            title="ابدأ باختيار مجموعة"
-            description="اختر المجموعة وتاريخ الحصة من الأعلى، ثم سجّل الحضور يدوياً أو بمسح QR"
+            title={groups.length ? "اختر المجموعة" : "لا توجد مجموعات"}
+            description={groups.length ? "اختر المجموعة من الأعلى لبدء الحضور" : "أضف مجموعة أولاً من صفحة المجموعات"}
           />
-        ) : loadingStudents ? (
-          <LoadingBlock label="جاري تحميل قائمة الطلاب..." />
-        ) : groupStudents.length === 0 ? (
-          <EmptyState
-            icon={FaUsers}
-            title="لا يوجد طلاب في هذه المجموعة"
-            description="أضف طلاباً للمجموعة أولاً ثم عد لتسجيل الحضور"
-          />
-        ) : (
-          <VStack align="stretch" spacing={4}>
-            <Flex
-              direction={{ base: "column", lg: "row" }}
-              gap={3}
-              align={{ base: "stretch", lg: "center" }}
-              justify="space-between"
+        )
+      ) : !date ? (
+        <EmptyState icon={FaLayerGroup} title="اختر تاريخ الحصة" />
+      ) : loadError && !ready ? (
+        <EmptyState
+          icon={FaExclamationTriangle}
+          title="تعذر تحميل الحضور"
+          description={apiErrorMessage(loadError)}
+          action={
+            <Button
+              leftIcon={<FaRedo />}
+              isLoading={attendance.isFetching || roster.isFetching}
+              onClick={() => {
+                attendance.refetch();
+                roster.refetch();
+              }}
             >
-              <Box>
-                <Text fontWeight="black" color={titleColor}>
-                  قائمة الطلاب
-                </Text>
-                <Text fontSize="xs" color={muted} mt={0.5}>
-                  ح = حاضر · غ = غائب · ت = متأخر · ع = بعذر
-                </Text>
-              </Box>
-              <HStack spacing={2} flexWrap="wrap">
+              إعادة المحاولة
+            </Button>
+          }
+        />
+      ) : !ready ? (
+        <LoadingBlock label="جارٍ تحميل قائمة الطلاب" />
+      ) : !students.length && !model.guests.length ? (
+        <EmptyState
+          icon={FaUsers}
+          title="لا يوجد طلاب في هذه المجموعة"
+          description="أضف طلاباً للمجموعة أولاً ثم ارجع لتسجيل الحضور"
+        />
+      ) : (
+        <VStack align="stretch" spacing={4}>
+          <SimpleGrid columns={{ base: 3, lg: 6 }} spacing={{ base: 2, md: 3 }}>
+            {TILES.map((tile) => (
+              <StatusTile
+                key={tile.key}
+                tile={tile}
+                value={tileValue(tile.key)}
+                active={filter === tile.key}
+                onClick={() => setFilter(filter === tile.key ? "all" : tile.key)}
+              />
+            ))}
+          </SimpleGrid>
+
+          <Surface>
+            <Flex gap={3} mb={4} direction={{ base: "column", md: "row" }} align={{ md: "center" }}>
+              <InputGroup flex={1} maxW={{ md: "360px" }}>
+                <InputLeftElement pointerEvents="none" h="44px">
+                  <FiSearch color="gray" />
+                </InputLeftElement>
+                <Input
+                  placeholder="بحث بالاسم أو الكود أو التليفون"
+                  aria-label="بحث في الطلاب"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  borderRadius="xl"
+                  h="44px"
+                />
+              </InputGroup>
+              <Text fontSize="sm" color={muted} flex={1} data-testid="session-rate">
+                {model.rate == null ? "" : `نسبة الحضور ${model.rate}%`}
+                {model.guests.length ? ` · ${model.guests.length} من مجموعات أخرى` : ""}
+              </Text>
+              <HStack spacing={2}>
                 <Button
                   size="sm"
+                  h="40px"
+                  flex={{ base: 1, md: "none" }}
                   leftIcon={<FaCheckDouble />}
                   colorScheme="green"
                   variant="outline"
                   borderRadius="xl"
-                  onClick={() => markAll("present")}
+                  onClick={() => markAll("present", (i) => !["late", "excused"].includes(i.status))}
                 >
                   الكل حاضر
                 </Button>
-                <Button
-                  size="sm"
-                  leftIcon={<FaTimes />}
-                  colorScheme="red"
-                  variant="outline"
-                  borderRadius="xl"
-                  onClick={() => markAll("absent")}
-                >
-                  الكل غائب
-                </Button>
+                {model.counts[UNRECORDED] ? (
+                  <Button
+                    size="sm"
+                    h="40px"
+                    flex={{ base: 1, md: "none" }}
+                    colorScheme="red"
+                    variant="outline"
+                    borderRadius="xl"
+                    onClick={() => markAll("absent", (i) => i.status === UNRECORDED)}
+                  >
+                    {model.started ? "الباقي غائب" : "الكل غائب"}
+                  </Button>
+                ) : null}
               </HStack>
             </Flex>
 
-            <InputGroup maxW={{ lg: "360px" }}>
-              <InputLeftElement pointerEvents="none">
-                <FiSearch color="gray" />
-              </InputLeftElement>
-              <Input
-                placeholder="بحث بالاسم أو الكود..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                borderRadius="xl"
-                bg={searchBg}
-                size="md"
-              />
-            </InputGroup>
-
-            <Wrap spacing={2}>
-              {filterChips.map((chip) => {
-                const active = statusFilter === chip.key;
-                return (
-                  <WrapItem key={chip.key}>
-                    <Button
-                      size="sm"
-                      borderRadius="full"
-                      px={3.5}
-                      h="32px"
-                      fontWeight="semibold"
-                      bg={active ? ACCENT : chipIdle}
-                      color={active ? "white" : muted}
-                      onClick={() => setStatusFilter(chip.key)}
-                      _hover={{ opacity: 0.92 }}
-                    >
-                      {chip.label}
-                      <Badge
-                        ml={2}
-                        borderRadius="full"
-                        bg={active ? "whiteAlpha.300" : "blackAlpha.100"}
-                        color={active ? "white" : "gray.600"}
-                        fontSize="10px"
-                      >
-                        {chip.count}
-                      </Badge>
-                    </Button>
-                  </WrapItem>
-                );
-              })}
-            </Wrap>
-
-            {isDirty ? (
-              <Flex
-                align="center"
-                gap={2}
-                px={3.5}
-                py={2.5}
-                borderRadius="xl"
-                bg={dirtyBannerBg}
-                borderWidth="1px"
-                borderColor="orange.200"
-              >
-                <Icon as={FaSave} color="orange.500" boxSize={3.5} />
-                <Text fontSize="sm" color="orange.700" fontWeight="semibold">
-                  لديك {dirtyCount} تعديل غير محفوظ — احفظ من الشريط السفلي
-                </Text>
-              </Flex>
-            ) : null}
-
-            {filteredStudents.length === 0 ? (
-              <EmptyState title="لا نتائج" description="جرّب بحثاً أو فلتراً مختلفاً" />
+            {visible.length || visibleGuests.length ? (
+              <VStack align="stretch" spacing={5}>
+                <StudentList items={visible} onChange={setStatus} />
+                <StudentList title="من مجموعات أخرى" items={visibleGuests} onChange={setStatus} />
+              </VStack>
             ) : (
-              <>
-                <MobileOnly>
-                  <VStack spacing={2.5} align="stretch">
-                    {filteredStudents.map((s, i) => {
-                      const st = bulkMap[String(s.id)] || "absent";
-                      const dirty =
-                        (bulkMap[String(s.id)] || "absent") !==
-                        (baselineMap[String(s.id)] || "absent");
-                      return (
-                        <StudentRow
-                          key={s.id}
-                          student={s}
-                          index={i}
-                          status={st}
-                          isDirty={dirty}
-                          onChange={setStatus}
-                        />
-                      );
-                    })}
-                  </VStack>
-                </MobileOnly>
-
-                <DesktopOnly>
-                  <TableContainer
-                    borderRadius="2xl"
-                    borderWidth="1px"
-                    borderColor={stickyBorder}
-                    overflow="hidden"
+              <EmptyState
+                title="لا يوجد طلاب هنا"
+                description="غيّر البحث أو الحالة المختارة"
+                action={
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setSearch("");
+                      setFilter("all");
+                    }}
                   >
-                    <Table size="md">
-                      <Thead bg={tableHeadBg}>
-                        <Tr>
-                          <Th w="56px">#</Th>
-                          <Th>الطالب</Th>
-                          <Th w="110px">الحالة</Th>
-                          <Th w="220px" textAlign="center">
-                            تسجيل سريع
-                          </Th>
-                        </Tr>
-                      </Thead>
-                      <Tbody>
-                        {filteredStudents.map((s, i) => {
-                          const st = bulkMap[String(s.id)] || "absent";
-                          const meta = ATTENDANCE_LABELS[st] || ATTENDANCE_LABELS.absent;
-                          const dirty =
-                            (bulkMap[String(s.id)] || "absent") !==
-                            (baselineMap[String(s.id)] || "absent");
-                          const name = studentName(s);
-                          return (
-                            <Tr
-                              key={s.id}
-                              bg={dirty ? dirtyRowBg : undefined}
-                              _hover={{ bg: dirty ? dirtyRowBg : rowHover }}
-                            >
-                              <Td color={muted} fontWeight="bold" fontSize="sm">
-                                {i + 1}
-                              </Td>
-                              <Td>
-                                <HStack spacing={3}>
-                                  <Circle
-                                    size="36px"
-                                    bg={`${meta.scheme}.100`}
-                                    color={`${meta.scheme}.700`}
-                                    fontWeight="black"
-                                    fontSize="xs"
-                                  >
-                                    {initials(name)}
-                                  </Circle>
-                                  <Box>
-                                    <Text fontWeight="bold">{name}</Text>
-                                    <Text fontSize="xs" fontFamily="mono" color={muted}>
-                                      {studentCode(s)}
-                                    </Text>
-                                  </Box>
-                                </HStack>
-                              </Td>
-                              <Td>
-                                {dirty ? (
-                                  <Badge colorScheme="orange" borderRadius="full" fontSize="10px">
-                                    معدّل
-                                  </Badge>
-                                ) : (
-                                  <StatusBadge scheme={meta.scheme}>{meta.label}</StatusBadge>
-                                )}
-                              </Td>
-                              <Td>
-                                <Flex justify="center">
-                                  <StatusPicker
-                                    value={st}
-                                    onChange={(v) => setStatus(s.id, v)}
-                                  />
-                                </Flex>
-                              </Td>
-                            </Tr>
-                          );
-                        })}
-                      </Tbody>
-                    </Table>
-                  </TableContainer>
-                </DesktopOnly>
-              </>
-            )}
-          </VStack>
-        )}
-      </Surface>
-
-      {/* QR Modal */}
-      <Modal
-        isOpen={isQrOpen}
-        onClose={handleQrClose}
-        size={{ base: "full", md: "lg" }}
-        isCentered
-        closeOnOverlayClick
-      >
-        <ModalOverlay bg="blackAlpha.700" backdropFilter="blur(8px)" />
-        <ModalContent dir="rtl" borderRadius={{ base: "none", md: "3xl" }} m={0} overflow="hidden">
-          <Box h="4px" bgGradient={`linear(to-l, ${ACCENT}, ${BRAND_ORANGE})`} />
-          <ModalHeader pb={2} pt={5}>
-            <HStack spacing={3}>
-              <Flex
-                w={10}
-                h={10}
-                borderRadius="xl"
-                bg="orange.50"
-                align="center"
-                justify="center"
-              >
-                <Icon as={FaQrcode} color={BRAND_ORANGE} boxSize={5} />
-              </Flex>
-              <Box>
-                <Text fontWeight="black">مسح بطاقة الطالب</Text>
-                <Text fontSize="xs" color={muted} fontWeight="normal">
-                  {selectedGroup ? field(selectedGroup, "name") : ""} · {formatDate(date)}
-                </Text>
-              </Box>
-            </HStack>
-          </ModalHeader>
-          <ModalCloseButton top={4} />
-          <ModalBody pb={6}>
-            <VStack align="stretch" spacing={4}>
-              <FormControl>
-                <FormLabel fontSize="xs" fontWeight="bold" color={muted}>
-                  الحالة عند المسح
-                </FormLabel>
-                <SimpleGrid columns={4} spacing={2}>
-                  {STATUS_KEYS.map((key) => {
-                    const meta = ATTENDANCE_LABELS[key];
-                    const active = scanStatus === key;
-                    return (
-                      <Button
-                        key={key}
-                        size="sm"
-                        borderRadius="xl"
-                        h="40px"
-                        fontWeight="bold"
-                        variant={active ? "solid" : "outline"}
-                        colorScheme={meta.scheme}
-                        onClick={() => setScanStatus(key)}
-                      >
-                        {meta.label}
-                      </Button>
-                    );
-                  })}
-                </SimpleGrid>
-              </FormControl>
-
-              <Box
-                position="relative"
-                borderRadius="2xl"
-                overflow="hidden"
-                bg={scannerFrame}
-                borderWidth="2px"
-                borderColor={
-                  scanFeedback
-                    ? scanFeedback.ok
-                      ? "green.400"
-                      : "red.400"
-                    : scanning
-                      ? "green.400"
-                      : "transparent"
+                    عرض كل الطلاب
+                  </Button>
                 }
-                transition="border-color 0.2s ease"
-              >
-                <Box id="teacher-center-qr-reader" minH="300px" w="full" />
+              />
+            )}
+          </Surface>
+        </VStack>
+      )}
 
-                {scanFeedback ? (
-                  <Flex
-                    position="absolute"
-                    inset={0}
-                    align="center"
-                    justify="center"
-                    bg="blackAlpha.700"
-                    backdropFilter="blur(2px)"
-                    px={4}
-                    zIndex={5}
-                    pointerEvents="none"
-                  >
-                    <Box
-                      w="100%"
-                      maxW="340px"
-                      bg={scanFeedback.ok ? "green.500" : "red.500"}
-                      color="white"
-                      borderRadius="2xl"
-                      px={5}
-                      py={4}
-                      boxShadow="xl"
-                      textAlign="center"
-                    >
-                      <Icon
-                        as={scanFeedback.ok ? FaCheckCircle : FaTimesCircle}
-                        boxSize={10}
-                        mb={2}
-                      />
-                      <Text fontWeight="black" fontSize="lg" lineHeight="1.3">
-                        {scanFeedback.title}
-                      </Text>
-                      {scanFeedback.description ? (
-                        <Text fontSize="sm" opacity={0.95} mt={1}>
-                          {scanFeedback.description}
-                        </Text>
-                      ) : null}
-                    </Box>
-                  </Flex>
-                ) : null}
-
-                <Flex
-                  position="absolute"
-                  bottom={3}
-                  left={0}
-                  right={0}
-                  justify="center"
-                  pointerEvents="none"
-                  zIndex={2}
-                >
-                  <Badge
-                    borderRadius="full"
-                    px={3}
-                    py={1}
-                    bg="blackAlpha.700"
-                    color="white"
-                    fontSize="xs"
-                  >
-                    {scanBusy
-                      ? "جاري التسجيل..."
-                      : scanning
-                        ? "الكاميرا تعمل — قرّب البطاقة وثبّتها"
-                        : "جاري تشغيل الكاميرا..."}
-                  </Badge>
-                </Flex>
-              </Box>
-
-              <Box pt={1} borderTopWidth="1px" borderColor={stickyBorder}>
-                <FormLabel fontSize="sm" fontWeight="bold" mt={3}>
-                  أو الصق رمز QR يدوياً
-                </FormLabel>
-                <Textarea
-                  value={manualToken}
-                  onChange={(e) => setManualToken(e.target.value)}
-                  borderRadius="xl"
-                  rows={2}
-                  placeholder="qr_token أو JSON من البطاقة"
-                  mb={3}
-                  bg={searchBg}
-                />
-                <PrimaryButton
-                  onClick={() => submitScan(manualToken)}
-                  isLoading={scan.isPending}
-                  isDisabled={!manualToken.trim()}
-                  w="full"
-                  h="46px"
-                  bg="teal.500"
-                  _hover={{ bg: "teal.600" }}
-                >
-                  تسجيل الرمز يدوياً
-                </PrimaryButton>
-              </Box>
-            </VStack>
-          </ModalBody>
-        </ModalContent>
-      </Modal>
-
-      {/* Sticky save bar */}
-      {groupId && groupStudents.length > 0 ? (
+      {ready && (students.length || model.guests.length) ? (
         <Box
           position="fixed"
           bottom={0}
-          left={0}
-          right={0}
+          insetInlineStart={{ base: 0, md: SIDEBAR_W }}
+          insetInlineEnd={0}
           zIndex={25}
-          bg={stickyBg}
+          bg={barBg}
           borderTopWidth="1px"
-          borderColor={stickyBorder}
-          boxShadow="0 -10px 30px rgba(15,23,42,0.1)"
-          px={4}
-          py={3.5}
+          borderColor={border}
+          px={{ base: 4, md: 6 }}
+          pt={3}
+          pb="calc(12px + env(safe-area-inset-bottom))"
         >
           <Flex
             maxW="7xl"
             mx="auto"
-            gap={3}
-            align="center"
-            justify="space-between"
-            direction={{ base: "column", sm: "row" }}
+            gap={{ base: 2, md: 4 }}
+            align={{ base: "stretch", md: "center" }}
+            direction={{ base: "column", md: "row" }}
           >
-            <HStack spacing={2} fontSize="sm" flexWrap="wrap" justify={{ base: "center", sm: "flex-start" }}>
-              <Badge colorScheme="green" borderRadius="full" px={2.5} py={1}>
-                {draftCounts.present} حاضر
-              </Badge>
-              <Badge colorScheme="red" borderRadius="full" px={2.5} py={1}>
-                {draftCounts.absent} غائب
-              </Badge>
-              <Badge colorScheme="orange" borderRadius="full" px={2.5} py={1}>
-                {draftCounts.late} متأخر
-              </Badge>
-              {attendanceMode === "group_schedule" ? (
-                <Checkbox
-                  size="sm"
-                  isChecked={allowException}
-                  onChange={(e) => setAllowException(e.target.checked)}
+            <Text fontSize="sm" flex={1} data-testid="save-hint">
+              {barText}
+            </Text>
+            <HStack spacing={2}>
+              {model.dirty.length ? (
+                <Button
+                  leftIcon={<FaUndo />}
+                  variant="outline"
+                  h="46px"
+                  borderRadius="xl"
+                  onClick={() => setEdits(session, () => NO_EDITS)}
+                  isDisabled={bulk.isPending}
                 >
-                  استثناء خارج الموعد
-                </Checkbox>
+                  تراجع
+                </Button>
               ) : null}
-              {loadingToday ? null : (
-                <HStack spacing={1} color={muted} fontSize="xs" px={1}>
-                  <Icon as={FaCalendarAlt} boxSize={3} />
-                  <Text>{formatDate(date)}</Text>
-                </HStack>
-              )}
-            </HStack>
-            <HStack spacing={2} w={{ base: "full", sm: "auto" }}>
-              <Button
-                leftIcon={<FaQrcode />}
-                onClick={openQrModal}
-                borderRadius="xl"
-                variant="outline"
-                display={{ base: "inline-flex", md: "none" }}
-                flex={1}
-              >
-                QR
-              </Button>
               <PrimaryButton
                 leftIcon={<FaSave />}
-                onClick={handleBulkSave}
+                onClick={save}
                 isLoading={bulk.isPending}
-                isDisabled={!isDirty}
-                flex={{ base: 2, sm: "unset" }}
-                w={{ base: "auto", sm: "auto" }}
-                h="48px"
+                isDisabled={!canSave}
+                h="46px"
                 px={8}
-                borderRadius="xl"
+                flex={{ base: 1, md: "none" }}
               >
-                {isDirty ? `حفظ (${dirtyCount})` : "محفوظ"}
+                {model.dirty.length || !missingCount || !model.started
+                  ? "حفظ الحضور"
+                  : `تسجيل ${missingCount} غياب`}
               </PrimaryButton>
             </HStack>
           </Flex>
         </Box>
       ) : null}
+
+      <AttendanceScanner
+        isOpen={scannerOpen}
+        onClose={closeScanner}
+        title={field(group, "name") || ""}
+        subtitle={`${formatDate(date)}${date === todayISO() ? "" : " (ليس تاريخ اليوم)"}`}
+        attendedCount={model.attended}
+        totalCount={model.roster.length}
+        guestCount={model.guests.filter((g) => isAttended(g.recorded)).length}
+        numericCodes={numericCodes}
+        scanStatus={scanStatus}
+        onScanStatusChange={setScanStatus}
+        exception={
+          scheduleBlocked
+            ? {
+                checked: allowException,
+                onChange: (checked) => setExceptions((all) => ({ ...all, [session]: checked })),
+                label: "استثناء: اليوم ليس من مواعيد المجموعة",
+              }
+            : null
+        }
+        result={scanResult}
+        entries={sessionEntries}
+        onCode={handleCameraCode}
+        onManual={handleManualCode}
+        onRetry={handleRetry}
+      />
     </Box>
   );
 }

@@ -5,6 +5,7 @@ import { fetchStudentQr } from "../../../api/centerMgmtApi";
 import { fetchTenantPublic } from "../../../api/tenantPublicApi";
 import { getTenantSubdomain } from "../../../utils/tenantHost";
 import { field, studentCode, studentName } from "../centerMgmtUtils";
+import { extractQrToken } from "../attendance/scanLogic";
 
 /**
  * العرض الأفقي يملأ الصفحة (3 أعمدة).
@@ -103,13 +104,13 @@ function pickQrText(qrData, student) {
       ? { ...qrData, ...qrData.data }
       : qrData || {};
   const payload = field(src, "qr_payload", "qrPayload", "payload", "content");
-  if (payload) return String(payload);
   const token =
-    field(src, "qr_token", "qrToken", "token") ||
-    field(student, "qr_token", "qrToken");
-  if (token) {
-    return JSON.stringify({ type: "tc_student", qr_token: token });
-  }
+    extractQrToken(field(src, "qr_token", "qrToken", "token")) ||
+    extractQrToken(field(student, "qr_token", "qrToken")) ||
+    extractQrToken(payload);
+  // الـ token وحده بحروف كبيرة: أقل عدد مربعات، فالكارت الصغير يُقرأ من أول لحظة
+  if (token) return token.toUpperCase();
+  if (payload) return String(payload);
   if (student?.id) {
     return JSON.stringify({
       type: "tc_student",
@@ -129,8 +130,8 @@ async function resolveQrSrc(qrData, student) {
   try {
     return await QRCode.toDataURL(text, {
       width: 360,
-      margin: 1,
-      errorCorrectionLevel: "M",
+      margin: 4,
+      errorCorrectionLevel: "Q",
       color: { dark: "#111111", light: "#FFFFFF" },
     });
   } catch {

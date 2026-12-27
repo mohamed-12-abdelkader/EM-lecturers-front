@@ -20,7 +20,7 @@ import {
 import { FaBars, FaGraduationCap, FaHome, FaMoon, FaSun, FaTimes } from "react-icons/fa";
 import { ACCENT, ACCENT_HOVER, BRAND_ORANGE, CENTER_NAV } from "../centerMgmtUtils";
 
-const SIDEBAR_W = "260px";
+export const SIDEBAR_W = "260px";
 
 function readUserName() {
   try {

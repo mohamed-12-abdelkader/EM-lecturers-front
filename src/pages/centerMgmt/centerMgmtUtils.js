@@ -111,8 +111,33 @@ export function formatPercent(score, total) {
   return `${Math.round((s / t) * 100)}%`;
 }
 
+/** YYYY-MM-DD بالتوقيت المحلي. toISOString() بتوقيت UTC فكانت ترجّع اليوم اللي قبله بعد نص الليل. */
+export function toLocalISO(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 export function todayISO() {
-  return new Date().toISOString().slice(0, 10);
+  return toLocalISO(new Date());
+}
+
+/** أرقام عربية ← لاتينية (٤٢ ← 42). */
+export function normalizeDigits(value) {
+  return String(value ?? "").replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+}
+
+/** نص للبحث: بدون فرق بين أ/ا وة/ه وى/ي والأرقام العربية. */
+export function searchKey(value) {
+  return normalizeDigits(value)
+    .toLowerCase()
+    .replace(/[\u064B-\u0652\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function currentMonthYear() {
@@ -137,32 +162,6 @@ export function studentCode(row) {
 
 export function groupName(row) {
   return field(row, "name", "group_name", "groupName") || "مجموعة";
-}
-
-export function parseQrScan(text) {
-  const raw = String(text || "").trim();
-  if (!raw) return null;
-  const UUID_RE =
-    /[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i;
-  try {
-    const parsed = JSON.parse(raw);
-    const token =
-      parsed?.qr_token || parsed?.qrToken || parsed?.token || null;
-    if (token || parsed?.type === "tc_student") {
-      return {
-        qr_token: token,
-        qr_payload: typeof text === "string" ? raw : JSON.stringify(parsed),
-        parsed,
-      };
-    }
-  } catch {
-    // parent card text, URL, or plain token
-  }
-  const uuid = raw.match(UUID_RE)?.[0]?.toLowerCase() || null;
-  return {
-    qr_token: uuid || raw,
-    qr_payload: raw,
-  };
 }
 
 export function monthFirstLast(year, month) {

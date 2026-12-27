@@ -54,11 +54,12 @@ async function resolveQrDataUrl(student, qrCache) {
   const key = payload;
   if (qrCache?.has(key)) return qrCache.get(key);
 
-  // H + هامش كبير + دقة عالية → مربعات أوضح للمسح بكاميرا ضعيفة
-  const dataUrl = await QRCode.toDataURL(payload, {
+  // UUID بحروف كبيرة يُخزَّن بترميز أقصر، ومع Q يطلع 29 مربع بدل 37 → أوضح وأسرع في المسح
+  const text = UUID_RE.test(payload) ? payload.toUpperCase() : payload;
+  const dataUrl = await QRCode.toDataURL(text, {
     margin: 4,
     width: 1024,
-    errorCorrectionLevel: "H",
+    errorCorrectionLevel: "Q",
     color: { dark: "#000000", light: "#FFFFFF" },
   });
   qrCache?.set(key, dataUrl);
