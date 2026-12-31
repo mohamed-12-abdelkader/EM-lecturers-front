@@ -36,6 +36,7 @@ import {
   Wrap,
   WrapItem,
   Badge,
+  Checkbox,
   useColorModeValue,
 } from "@chakra-ui/react";
 import {
@@ -223,14 +224,62 @@ function ExamListItem({ exam, studentsCount, onOpen }) {
   );
 }
 
-function StudentListItem({ student, onOpen }) {
+const STUDENT_SORT_OPTIONS = [
+  { value: "name_asc", label: "أبجدي (أ → ي)" },
+  { value: "added_desc", label: "الإضافة: الأحدث أولاً" },
+  { value: "added_asc", label: "الإضافة: الأقدم أولاً" },
+];
+
+function studentAddedAt(student) {
+  const raw = field(
+    student,
+    "enrolled_at",
+    "enrolledAt",
+    "created_at",
+    "createdAt",
+    "joined_at",
+    "joinedAt",
+  );
+  const time = raw ? new Date(raw).getTime() : NaN;
+  if (Number.isFinite(time) && time > 0) return time;
+  return Number(student?.id) || 0;
+}
+
+function compareStudentNames(a, b) {
+  return studentName(a).localeCompare(studentName(b), "ar", {
+    sensitivity: "base",
+    numeric: true,
+  });
+}
+
+function StudentListItem({ student, selected, onToggleSelect, onOpen }) {
   const muted = useColorModeValue("gray.500", "gray.400");
   const phoneBg = useColorModeValue("gray.50", "whiteAlpha.50");
+  const selectedBg = useColorModeValue("orange.50", "whiteAlpha.100");
 
   return (
-    <ListCard onClick={() => onOpen(student.id)} cursor="pointer" title="اضغط لفتح ملف الطالب" p={4}>
+    <ListCard
+      onClick={() => onOpen(student.id)}
+      cursor="pointer"
+      title="اضغط لفتح ملف الطالب"
+      p={4}
+      borderColor={selected ? "orange.300" : undefined}
+      bg={selected ? selectedBg : undefined}
+    >
       <Flex justify="space-between" align="flex-start" gap={3} mb={2}>
         <HStack spacing={3} align="flex-start" minW={0}>
+          <Box
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            pt={1}
+          >
+            <Checkbox
+              isChecked={selected}
+              onChange={() => onToggleSelect?.(student.id)}
+              colorScheme="orange"
+              size="lg"
+            />
+          </Box>
           <Flex
             w={10}
             h={10}
@@ -286,6 +335,8 @@ export default function GroupDetailsPage() {
   const [form, setForm] = useState(emptyStudent);
   const [examForm, setExamForm] = useState(emptyExam);
   const [studentSearch, setStudentSearch] = useState("");
+  const [studentSort, setStudentSort] = useState("name_asc");
+  const [selectedStudentIds, setSelectedStudentIds] = useState([]);
   const [exportingCards, setExportingCards] = useState(false);
   const [exportProgress, setExportProgress] = useState({ current: 0, total: 0 });
 
@@ -301,23 +352,76 @@ export default function GroupDetailsPage() {
 
   const filteredStudents = useMemo(() => {
     const term = studentSearch.trim().toLowerCase();
-    if (!term) return students;
-    return students.filter((s) => {
-      const name = studentName(s).toLowerCase();
-      const code = studentCode(s).toLowerCase();
-      const phone = String(field(s, "phone") || "").toLowerCase();
-      const parent = String(field(s, "parent_phone", "parentPhone") || "").toLowerCase();
-      return name.includes(term) || code.includes(term) || phone.includes(term) || parent.includes(term);
+    const list = !term
+      ? [...students]
+      : students.filter((s) => {
+          const name = studentName(s).toLowerCase();
+          const code = studentCode(s).toLowerCase();
+          const phone = String(field(s, "phone") || "").toLowerCase();
+          const parent = String(field(s, "parent_phone", "parentPhone") || "").toLowerCase();
+          return (
+            name.includes(term) ||
+            code.includes(term) ||
+            phone.includes(term) ||
+            parent.includes(term)
+          );
+        });
+
+    list.sort((a, b) => {
+      if (studentSort === "added_desc") {
+        const diff = studentAddedAt(b) - studentAddedAt(a);
+        return diff !== 0 ? diff : compareStudentNames(a, b);
+      }
+      if (studentSort === "added_asc") {
+        const diff = studentAddedAt(a) - studentAddedAt(b);
+        return diff !== 0 ? diff : compareStudentNames(a, b);
+      }
+      return compareStudentNames(a, b);
     });
-  }, [students, studentSearch]);
+    return list;
+  }, [students, studentSearch, studentSort]);
+
+  const selectedSet = useMemo(
+    () => new Set(selectedStudentIds.map(String)),
+    [selectedStudentIds],
+  );
+  const selectedCount = selectedStudentIds.length;
+  const visibleIds = useMemo(
+    () => filteredStudents.map((s) => String(s.id)),
+    [filteredStudents],
+  );
+  const allVisibleSelected =
+    visibleIds.length > 0 && visibleIds.every((id) => selectedSet.has(id));
+  const someVisibleSelected = visibleIds.some((id) => selectedSet.has(id));
+
+  const toggleStudentSelect = (studentId) => {
+    const id = String(studentId);
+    setSelectedStudentIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
+  const toggleSelectVisible = () => {
+    if (allVisibleSelected) {
+      setSelectedStudentIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+      return;
+    }
+    setSelectedStudentIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+  };
+
+  const studentsForExport = useMemo(() => {
+    if (!selectedCount) return students;
+    return students.filter((s) => selectedSet.has(String(s.id)));
+  }, [students, selectedCount, selectedSet]);
 
   const handleExportCardsPdf = async () => {
-    if (!students.length) {
+    const exportList = studentsForExport;
+    if (!exportList.length) {
       toast({ title: "لا يوجد طلاب لتصدير الكروت", status: "warning", duration: 2500 });
       return;
     }
     setExportingCards(true);
-    setExportProgress({ current: 0, total: students.length });
+    setExportProgress({ current: 0, total: exportList.length });
     try {
       const gradeName =
         field(group, "grade_name", "gradeName") || field(group?.grade, "name") || "";
@@ -325,7 +429,7 @@ export default function GroupDetailsPage() {
       const design = await fetchCardDesign().catch(() => null);
 
       if (design?.background_url && Array.isArray(design.layout_json)) {
-        const studentsWithContext = students.map((s) => ({
+        const studentsWithContext = exportList.map((s) => ({
           ...s,
           group_name: s.group_name || groupName,
           grade_name: s.grade_name || gradeName,
@@ -343,7 +447,7 @@ export default function GroupDetailsPage() {
       } else {
         const branding = await fetchCenterCardBranding();
         await generateGroupStudentCardsPdf({
-          students,
+          students: exportList,
           groupName,
           gradeName,
           branding,
@@ -352,7 +456,9 @@ export default function GroupDetailsPage() {
       }
       toast({
         title: "تم تنزيل PDF الكروت",
-        description: `${students.length} كارت للطلاب`,
+        description: selectedCount
+          ? `${exportList.length} كارت للطلاب المحددين`
+          : `${exportList.length} كارت للطلاب`,
         status: "success",
         duration: 3000,
       });
@@ -527,7 +633,7 @@ export default function GroupDetailsPage() {
               }
               _hover={{ bg: "orange.50", borderColor: "orange.300" }}
             >
-              كروت PDF
+              {selectedCount ? `كروت المحدد (${selectedCount})` : "كروت PDF"}
             </Button>
           ) : null}
           <Button
@@ -664,7 +770,7 @@ export default function GroupDetailsPage() {
           ) : (
             <>
               <Box mb={4}>
-                <Flex direction={{ base: "column", sm: "row" }} gap={3} align="center">
+                <Flex direction={{ base: "column", md: "row" }} gap={3} align={{ md: "center" }}>
                   <InputGroup flex={1}>
                     <InputLeftElement pointerEvents="none">
                       <FiSearch color="gray" />
@@ -678,11 +784,49 @@ export default function GroupDetailsPage() {
                       borderColor={heroBorder}
                     />
                   </InputGroup>
-                  <Text fontSize="sm" color={muted} flexShrink={0}>
-                    {studentSearch.trim()
-                      ? `${filteredStudents.length} من ${students.length}`
-                      : `${students.length} طالب`}
-                  </Text>
+                  <Select
+                    maxW={{ base: "100%", md: "220px" }}
+                    value={studentSort}
+                    onChange={(e) => setStudentSort(e.target.value)}
+                    borderRadius="xl"
+                    bg={searchInputBg}
+                    borderColor={heroBorder}
+                    fontSize="sm"
+                  >
+                    {STUDENT_SORT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Flex>
+                <Flex mt={3} justify="space-between" align="center" gap={3} flexWrap="wrap">
+                  <Checkbox
+                    isChecked={allVisibleSelected}
+                    isIndeterminate={someVisibleSelected && !allVisibleSelected}
+                    onChange={toggleSelectVisible}
+                    colorScheme="orange"
+                    size="md"
+                  >
+                    تحديد الظاهر
+                  </Checkbox>
+                  <HStack spacing={3}>
+                    {selectedCount ? (
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        borderRadius="lg"
+                        onClick={() => setSelectedStudentIds([])}
+                      >
+                        إلغاء التحديد ({selectedCount})
+                      </Button>
+                    ) : null}
+                    <Text fontSize="sm" color={muted} flexShrink={0}>
+                      {studentSearch.trim()
+                        ? `${filteredStudents.length} من ${students.length}`
+                        : `${students.length} طالب`}
+                    </Text>
+                  </HStack>
                 </Flex>
               </Box>
 
@@ -701,7 +845,13 @@ export default function GroupDetailsPage() {
                   <MobileOnly>
                     <VStack spacing={3} align="stretch">
                       {filteredStudents.map((s) => (
-                        <StudentListItem key={s.id} student={s} onOpen={openStudent} />
+                        <StudentListItem
+                          key={s.id}
+                          student={s}
+                          selected={selectedSet.has(String(s.id))}
+                          onToggleSelect={toggleStudentSelect}
+                          onOpen={openStudent}
+                        />
                       ))}
                     </VStack>
                   </MobileOnly>
@@ -711,30 +861,53 @@ export default function GroupDetailsPage() {
                       <Table size="sm">
                         <Thead bg={tableHeadBg}>
                           <Tr>
+                            <Th w="44px" px={3}>
+                              <Checkbox
+                                isChecked={allVisibleSelected}
+                                isIndeterminate={someVisibleSelected && !allVisibleSelected}
+                                onChange={toggleSelectVisible}
+                                colorScheme="orange"
+                              />
+                            </Th>
                             <Th>الطالب</Th>
                             <Th>الهاتف</Th>
                             <Th>ولي الأمر</Th>
                           </Tr>
                         </Thead>
                         <Tbody>
-                          {filteredStudents.map((s) => (
-                            <Tr
-                              key={s.id}
-                              cursor="pointer"
-                              _hover={{ bg: tableRowHover }}
-                              onClick={() => openStudent(s.id)}
-                              title="اضغط لفتح ملف الطالب"
-                            >
-                              <Td>
-                                <Text fontWeight="bold">{studentName(s)}</Text>
-                                <Text fontSize="xs" fontFamily="mono" color={muted}>
-                                  {studentCode(s)}
-                                </Text>
-                              </Td>
-                              <Td>{field(s, "phone") || "—"}</Td>
-                              <Td>{field(s, "parent_phone", "parentPhone") || "—"}</Td>
-                            </Tr>
-                          ))}
+                          {filteredStudents.map((s) => {
+                            const selected = selectedSet.has(String(s.id));
+                            return (
+                              <Tr
+                                key={s.id}
+                                cursor="pointer"
+                                bg={selected ? "orange.50" : undefined}
+                                _hover={{ bg: tableRowHover }}
+                                onClick={() => openStudent(s.id)}
+                                title="اضغط لفتح ملف الطالب"
+                              >
+                                <Td
+                                  px={3}
+                                  onClick={(e) => e.stopPropagation()}
+                                  onPointerDown={(e) => e.stopPropagation()}
+                                >
+                                  <Checkbox
+                                    isChecked={selected}
+                                    onChange={() => toggleStudentSelect(s.id)}
+                                    colorScheme="orange"
+                                  />
+                                </Td>
+                                <Td>
+                                  <Text fontWeight="bold">{studentName(s)}</Text>
+                                  <Text fontSize="xs" fontFamily="mono" color={muted}>
+                                    {studentCode(s)}
+                                  </Text>
+                                </Td>
+                                <Td>{field(s, "phone") || "—"}</Td>
+                                <Td>{field(s, "parent_phone", "parentPhone") || "—"}</Td>
+                              </Tr>
+                            );
+                          })}
                         </Tbody>
                       </Table>
                     </TableContainer>

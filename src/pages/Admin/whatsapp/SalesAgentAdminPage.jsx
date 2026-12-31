@@ -24,7 +24,7 @@ import {
   useToast,
 } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
-import { MdRefresh } from "react-icons/md";
+import { MdCampaign, MdRefresh } from "react-icons/md";
 import {
   createSalesAgentSession,
   fetchSalesAgentOverview,
@@ -184,6 +184,9 @@ export default function SalesAgentAdminPage() {
       maxW="7xl"
       actions={
         <HStack wrap="wrap">
+          <Button leftIcon={<MdCampaign />} size="sm" colorScheme="teal" onClick={() => navigate("/admin/whatsapp/sales-agent/campaigns")}>
+            الحملات التسويقية
+          </Button>
           <Button leftIcon={<MdRefresh />} size="sm" variant="outline" onClick={() => void load()} isLoading={acting}>
             تحديث
           </Button>

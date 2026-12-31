@@ -67,7 +67,7 @@ import {
 import LectureActivateCodeForm, { LectureActivationTimer } from "./LectureActivateCodeForm";
 import LectureActivationCodesModal from "./LectureActivationCodesModal";
 import { formatLectureExamDurationLabel } from "../../../utils/examFlowUtils";
-import { getLectureVideoWatchPath } from "../../../utils/lectureVideoWatchPath";
+import { getLectureVideoWatchPath, getVideoPrefetchProps } from "../../../utils/lectureVideoWatchPath";
 import { isGoogleDriveUrl } from "../../../utils/googleDriveEmbed";
 
 const EASE = [0.22, 1, 0.36, 1];
@@ -361,6 +361,7 @@ function StudentVideoCard({ video, index, recommended }) {
   return (
     <Link
       to={watchPath}
+      {...getVideoPrefetchProps(video)}
       className={`flex items-center gap-2.5 rounded-xl border bg-white px-2.5 py-2 transition-colors dark:bg-slate-900 ${
         recommended
           ? isDrive
@@ -456,6 +457,7 @@ function VideoRow({ video, index, canManage, handleDeleteVideo, recommended = fa
       <div className="flex shrink-0 items-center gap-1">
         <Link
           to={getLectureVideoWatchPath(video)}
+          {...getVideoPrefetchProps(video)}
           className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
             isDone || isStarted
               ? isGoogleDriveUrl(video?.video_url || video?.videoUrl || "")

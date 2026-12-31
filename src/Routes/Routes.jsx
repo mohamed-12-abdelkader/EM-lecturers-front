@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { lazyWithRetry } from "../utils/lazyWithRetry";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route } from "react-router-dom";
 
 // Hooks & Utils (خفيفة — تبقى eager)
 import UserType from "../Hooks/auth/userType";
@@ -25,6 +25,7 @@ const SingUp = lazyPage(() => import("../pages/signup/SingUp"));
 const WelcomePage = lazyPage(() => import("../pages/signup/WelcomePage"));
 const LoginPage = lazyPage(() => import("../pages/login/LoginPage"));
 const StudentCodeLoginPage = lazyPage(() => import("../pages/login/StudentCodeLoginPage"));
+const TeacherLoginPage = lazyPage(() => import("../pages/login/TeacherLoginPage"));
 const VerifyCode = lazyPage(() => import("../pages/password/VerifyCode"));
 const ResetPassword = lazyPage(() => import("../pages/password/ResetPassword"));
 const StudentForgotPasswordPage = lazyPage(() =>
@@ -119,6 +120,12 @@ const TeacherMyFilesPage = lazyPage(() => import("../pages/myFiles/TeacherMyFile
 const TeacherTrashPage = lazyPage(() => import("../pages/teacher/TeacherTrashPage"));
 const TeacherCourseGroupsPage = lazyPage(() => import("../pages/teacher/CourseGroupsPage"));
 const TeacherAssignmentsPage = lazyPage(() => import("../pages/assignments/TeacherAssignmentsPage"));
+const TeacherSahhliHomePage = lazyPage(() => import("../pages/sahhli/TeacherSahhliHomePage"));
+const TeacherSahhliCreatePage = lazyPage(() => import("../pages/sahhli/TeacherSahhliCreatePage"));
+const TeacherSahhliDetailPage = lazyPage(() => import("../pages/sahhli/TeacherSahhliDetailPage"));
+const TeacherSahhliCorrectPage = lazyPage(() => import("../pages/sahhli/TeacherSahhliCorrectPage"));
+const TeacherSahhliResultsPage = lazyPage(() => import("../pages/sahhli/TeacherSahhliResultsPage"));
+const TeacherSahhliCorrectionPage = lazyPage(() => import("../pages/sahhli/TeacherSahhliCorrectionPage"));
 const TeacherCourseExamsPage = lazyPage(() => import("../pages/exams/TeacherCourseExamsPage"));
 const TeacherPublicExamsPage = lazyPage(() => import("../pages/publicExams/TeacherPublicExamsPage"));
 const EssayReviewPage = lazyPage(() => import("../pages/exam/EssayReviewPage"));
@@ -230,6 +237,9 @@ const TeachersManagementPage = lazyPage(() => import("../pages/Admin/whatsapp/Te
 const ExamAssistantAdminPage = lazyPage(() => import("../pages/Admin/whatsapp/ExamAssistantAdminPage"));
 const SalesAgentAdminPage = lazyPage(() => import("../pages/Admin/whatsapp/SalesAgentAdminPage"));
 const SalesAgentSessionPage = lazyPage(() => import("../pages/Admin/whatsapp/SalesAgentSessionPage"));
+const CampaignsListPage = lazyPage(() => import("../pages/Admin/whatsapp/campaigns/CampaignsListPage"));
+const CampaignWizardPage = lazyPage(() => import("../pages/Admin/whatsapp/campaigns/CampaignWizardPage"));
+const CampaignDetailsPage = lazyPage(() => import("../pages/Admin/whatsapp/campaigns/CampaignDetailsPage"));
 const TeacherSchedulesPage = lazyPage(() => import("../pages/Admin/teacherSchedules/TeacherSchedulesPage"));
 const TeacherScheduleCalendarPage = lazyPage(() => import("../pages/Admin/teacherSchedules/TeacherScheduleCalendarPage"));
 const TeacherInvoicesPage = lazyPage(() => import("../pages/teacher/TeacherInvoicesPage"));
@@ -302,7 +312,14 @@ const AppRouter = () => {
             </ProtectedLogin>
           }
         />
-        <Route path="/teacher-login" element={<Navigate to="/login" replace />} />
+        <Route
+          path="/teacher-login"
+          element={
+            <ProtectedLogin>
+              <TeacherLoginPage />
+            </ProtectedLogin>
+          }
+        />
 
 
 
@@ -531,6 +548,10 @@ const AppRouter = () => {
             <Route path="whatsapp/teachers-management" element={<TeachersManagementPage />} />
             <Route path="whatsapp/exam-assistant" element={<ExamAssistantAdminPage />} />
             <Route path="whatsapp/sales-agent" element={<SalesAgentAdminPage />} />
+            <Route path="whatsapp/sales-agent/campaigns" element={<CampaignsListPage />} />
+            <Route path="whatsapp/sales-agent/campaigns/new" element={<CampaignWizardPage />} />
+            <Route path="whatsapp/sales-agent/campaigns/:campaignId" element={<CampaignDetailsPage />} />
+            <Route path="whatsapp/sales-agent/campaigns/:campaignId/edit" element={<CampaignWizardPage />} />
             <Route path="whatsapp/sales-agent/:sessionId" element={<SalesAgentSessionPage />} />
             <Route path="teacher-schedules" element={<TeacherSchedulesPage />} />
             <Route path="teacher-schedules/:teacherId" element={<TeacherScheduleCalendarPage />} />
@@ -777,6 +798,12 @@ const AppRouter = () => {
           <Route path="teacher-my-files" element={<TeacherMyFilesPage />} />
           <Route path="teacher-course-groups" element={<TeacherCourseGroupsPage />} />
           <Route path="teacher-assignments" element={<TeacherAssignmentsPage />} />
+          <Route path="sahhli" element={<TeacherSahhliHomePage />} />
+          <Route path="sahhli/new" element={<TeacherSahhliCreatePage />} />
+          <Route path="sahhli/:id/edit" element={<TeacherSahhliDetailPage />} />
+          <Route path="sahhli/:id/correct" element={<TeacherSahhliCorrectPage />} />
+          <Route path="sahhli/:id/results/:correctionId" element={<TeacherSahhliCorrectionPage />} />
+          <Route path="sahhli/:id/results" element={<TeacherSahhliResultsPage />} />
           <Route path="teacher-exams" element={<TeacherCourseExamsPage />} />
           <Route path="teacher-public-exams" element={<TeacherPublicExamsPage />} />
           <Route path="essay-reviews" element={<EssayReviewPage />} />

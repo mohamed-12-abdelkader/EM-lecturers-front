@@ -74,6 +74,7 @@ import {
   FaTrophy,
   FaCompass,
   FaTrashRestore,
+  FaClipboardCheck,
 } from "react-icons/fa";
 import { MdAssignment, MdQuiz, MdLibraryBooks } from "react-icons/md";
 import { Link } from "react-router-dom";
@@ -534,6 +535,14 @@ const TeacherDashboardHome = () => {
       icon: FaFileAlt,
       color: "blue",
       link: "/teacher-scientific-files",
+    },
+    {
+      id: 14,
+      title: "صححلي",
+      description: "تصحيح أوراق الطلاب بالذكاء الاصطناعي",
+      icon: FaClipboardCheck,
+      color: "orange",
+      link: "/sahhli",
     },
   ];
 

@@ -1,42 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  Badge,
-  Box,
-  Button,
-  ButtonGroup,
-  Flex,
-  Heading,
-  HStack,
-  Icon,
-  Input,
-  InputGroup,
-  InputRightElement,
-  Progress,
-  SimpleGrid,
-  Text,
-  VStack,
-  useColorModeValue,
-  useToast,
-} from "@chakra-ui/react";
-import {
-  FiCheckCircle,
-  FiClock,
-  FiSearch,
-  FiUserCheck,
-  FiUserX,
-  FiUsers,
-  FiXCircle,
-} from "react-icons/fi";
+import { Box, Flex, Grid, Icon, Input, SimpleGrid, Text, VStack, useToast } from "@chakra-ui/react";
+import { LuCheckCircle2, LuClock, LuUserCheck, LuUserX, LuUsers, LuXCircle } from "react-icons/lu";
 import { FaFileExcel } from "react-icons/fa";
 import { downloadNotExaminedExcel, notExaminedStatusLabel } from "../utils/exportNotExaminedStudents";
-import ExamReportGroupExportButtons from "./ExamReportGroupExportButtons";
+import { ExamButton, useExamSurface } from "./TeacherExamHeader";
+import { EmptyState, Panel, PanelHeader, Pill, REPORT_COLORS, SearchField, Segmented, StackedBar, StatTile, cq, useFieldProps, useReportTones } from "./ExamReportUi";
 
-const NAVY = "#0E4C92";
-const GREEN = "#059669";
-const RED = "#DC2626";
-const AMBER = "#D97706";
-const SLATE = "#64748B";
 const PASS_PRESETS = [50, 60, 70];
+const EXAMINED_COLS = { narrow: "minmax(0,1fr) auto 52px", wide: "36px minmax(0,1fr) 100px 80px 80px" };
+const PENDING_COLS = { narrow: "minmax(0,1fr) auto", wide: "36px minmax(0,1fr) 140px" };
 
 function formatPct(value) {
   const n = Number(value);
@@ -46,9 +18,9 @@ function formatPct(value) {
 
 function statusMeta(status) {
   if (status === "in_progress") {
-    return { label: notExaminedStatusLabel(status), color: "orange", icon: FiClock };
+    return { label: notExaminedStatusLabel(status), tone: "unanswered", icon: LuClock };
   }
-  return { label: notExaminedStatusLabel(status), color: "gray", icon: FiUserX };
+  return { label: notExaminedStatusLabel(status), tone: "neutral", icon: LuUserX };
 }
 
 function formatStartedAt(value) {
@@ -87,74 +59,65 @@ function inProgressDetail(student) {
   return parts.join(" · ");
 }
 
-function KpiCard({ label, value, hint, accent, icon: StatIcon, children }) {
-  const cardBg = useColorModeValue("white", "gray.900");
-  const muted = useColorModeValue("gray.500", "gray.400");
-  const borderColor = useColorModeValue("blackAlpha.100", "whiteAlpha.200");
-  const soft = useColorModeValue(`${accent}14`, "whiteAlpha.100");
-
+function StudentName({ student, meta, metaColor }) {
+  const s = useExamSurface();
   return (
-    <Box
-      bg={cardBg}
-      borderWidth="1px"
-      borderColor={borderColor}
-      borderRadius="2xl"
-      p={{ base: 4, md: 5 }}
-      h="full"
-      boxShadow="sm"
-    >
-      <Flex align="flex-start" justify="space-between" gap={3} mb={children ? 4 : 0}>
-        <Box minW={0}>
-          <Text fontSize="sm" fontWeight="semibold" color={muted} mb={2}>
-            {label}
-          </Text>
-          <Text
-            fontSize={{ base: "3xl", md: "4xl" }}
-            fontWeight="black"
-            color={accent}
-            lineHeight="1"
-            letterSpacing="-0.04em"
-          >
-            {value}
-          </Text>
-          {hint ? (
-            <Text fontSize="sm" color={muted} mt={2} fontWeight="medium">
-              {hint}
-            </Text>
-          ) : null}
-        </Box>
-        {StatIcon ? (
-          <Flex
-            w="48px"
-            h="48px"
-            borderRadius="2xl"
-            align="center"
-            justify="center"
-            bg={soft}
-            color={accent}
-            flexShrink={0}
-          >
-            <Icon as={StatIcon} boxSize={6} />
-          </Flex>
-        ) : null}
-      </Flex>
-      {children}
+    <Box minW={0}>
+      <Text fontSize="sm" fontWeight="700" color={s.heading} noOfLines={1}>
+        {student.studentName}
+      </Text>
+      {student.studentEmail ? (
+        <Text dir="ltr" style={{ textAlign: "right" }} fontSize="xs" color={s.muted} isTruncated title={student.studentEmail}>
+          {student.studentEmail}
+        </Text>
+      ) : null}
+      {meta ? (
+        <Text fontSize="xs" color={metaColor || s.muted} mt={0.5}>
+          {meta}
+        </Text>
+      ) : null}
     </Box>
   );
 }
 
-function SplitBar({ left, right, leftColor, rightColor, track }) {
-  const leftPct = Math.max(0, Number(left) || 0);
-  const rightPct = Math.max(0, Number(right) || 0);
-  const total = leftPct + rightPct;
-  const leftW = total > 0 ? (leftPct / total) * 100 : 50;
-  const rightW = total > 0 ? (rightPct / total) * 100 : 50;
-
+function StudentTable({ columns, head, rows, render }) {
+  const s = useExamSurface();
+  if (!rows.length) return <EmptyState minH="96px">لا يوجد طلاب في هذا التصنيف</EmptyState>;
+  const row = {
+    display: "grid",
+    alignItems: "center",
+    columnGap: "12px",
+    gridTemplateColumns: columns.narrow,
+    "& .wide-only": { display: "none" },
+    ...cq(560, { gridTemplateColumns: columns.wide, "& .wide-only": { display: "block" }, "& .narrow-only": { display: "none" } }),
+  };
   return (
-    <Flex h="14px" borderRadius="full" overflow="hidden" bg={track}>
-      <Box w={`${leftW}%`} bg={leftColor} minW={leftPct > 0 ? "6px" : 0} />
-      <Box w={`${rightW}%`} bg={rightColor} minW={rightPct > 0 ? "6px" : 0} />
-    </Flex>
+    <Box borderWidth="1px" borderColor={s.border} borderRadius="xl" maxH="460px" overflowY="auto">
+      <Box
+        position="sticky"
+        top={0}
+        zIndex={1}
+        px={3.5}
+        py={2.5}
+        bg={s.subtle}
+        fontSize="xs"
+        fontWeight="700"
+        color={s.muted}
+        sx={{ ...row, display: "none", ...cq(560, { display: "grid", gridTemplateColumns: columns.wide }) }}
+      >
+        {head.map((h) => (
+          <span key={h}>{h}</span>
+        ))}
+      </Box>
+      {rows.map((student, index) => (
+        <Box key={student.studentId ?? `${student.studentEmail}-${index}`} px={3.5} py={3} borderTopWidth={index ? "1px" : 0} borderColor={s.border} _hover={{ bg: s.subtle }} sx={row}>
+          <Text className="wide-only" fontSize="sm" color={s.muted}>
+            {index + 1}
+          </Text>
+          {render(student)}
+        </Box>
+      ))}
+    </Box>
   );
 }
 
@@ -180,14 +143,9 @@ export default function ExamEnrollmentSummary({
     setDraftPass(String(passPercentage ?? 50));
   }, [passPercentage]);
 
-  const cardBg = useColorModeValue("white", "gray.900");
-  const border = useColorModeValue("blackAlpha.100", "whiteAlpha.200");
-  const muted = useColorModeValue("gray.500", "gray.400");
-  const titleColor = useColorModeValue("gray.900", "white");
-  const panelSoft = useColorModeValue("#F8FAFC", "whiteAlpha.50");
-  const rowBorder = useColorModeValue("gray.100", "gray.700");
-  const progressTrack = useColorModeValue("blackAlpha.100", "whiteAlpha.200");
-  const headerBg = useColorModeValue("#F1F5F9", "whiteAlpha.100");
+  const s = useExamSurface();
+  const tones = useReportTones();
+  const field = useFieldProps();
 
   const enrolledTotal = summary?.enrolledTotal ?? 0;
   const groupName = groupNameProp || summary?.groupName || "";
@@ -257,544 +215,175 @@ export default function ExamEnrollmentSummary({
     });
   };
 
+  const results = [
+    { key: "passed", label: "ناجحون", tone: "correct", icon: LuCheckCircle2, data: passed },
+    { key: "failed", label: "راسبون", tone: "wrong", icon: LuXCircle, data: failed },
+  ];
+
   return (
-    <VStack spacing={5} align="stretch" opacity={isRefreshing ? 0.72 : 1} transition="opacity 0.2s ease">
-      <Box
-        bg={cardBg}
-        borderWidth="1px"
-        borderColor={border}
-        borderRadius="2xl"
-        overflow="hidden"
-        boxShadow="sm"
-      >
-        <Flex
-          px={{ base: 4, md: 5 }}
-          py={4}
-          borderBottomWidth="1px"
-          borderColor={border}
-          justify="space-between"
-          align={{ base: "stretch", md: "center" }}
-          gap={4}
-          direction={{ base: "column", lg: "row" }}
-          bg={panelSoft}
+    <VStack spacing={{ base: 4, md: 5 }} align="stretch">
+      <Panel p={{ base: 4, md: 5 }}>
+        <PanelHeader
+          title="حضور الامتحان ونتائجه"
+          subtitle={`${groupName ? `${enrolledTotal} طالب في مجموعة ${groupName}` : `${enrolledTotal} طالب مشترك`} · النجاح من ${passPercentage}%`}
         >
-          <Box>
-            <Heading size="sm" color={titleColor}>
-              حضور الامتحان ونتائجه
-            </Heading>
-            <Text fontSize="sm" color={muted} mt={1}>
-              {groupName
-                ? `${enrolledTotal} طالب في مجموعة ${groupName}`
-                : `${enrolledTotal} طالب مشترك`}
-              {" · "}النجاح من {passPercentage}%
-            </Text>
-          </Box>
-          <HStack spacing={2} flexWrap="wrap">
-            <ExamReportGroupExportButtons
-              examinedStudents={examinedStudents}
-              notExaminedStudents={students}
-              examTitle={examTitle}
-              courseTitle={courseTitle}
-              groupName={groupName}
-              isDisabled={isRefreshing}
-            />
-            <Text fontSize="xs" color={muted} fontWeight="bold">
+          <Flex align="center" wrap="wrap" gap={2}>
+            <Text fontSize="xs" color={s.muted} fontWeight="700">
               حد النجاح
             </Text>
-            <ButtonGroup size="sm" isAttached variant="outline">
-              {PASS_PRESETS.map((preset) => (
-                <Button
-                  key={preset}
-                  colorScheme={Number(passPercentage) === preset ? "blue" : "gray"}
-                  variant={Number(passPercentage) === preset ? "solid" : "outline"}
-                  onClick={() => applyPassPercentage(preset)}
-                  isDisabled={isRefreshing}
-                >
-                  {preset}%
-                </Button>
-              ))}
-            </ButtonGroup>
-            <Input
-              size="sm"
-              w="70px"
-              dir="ltr"
-              type="number"
-              min={0}
-              max={100}
-              value={draftPass}
-              onChange={(e) => setDraftPass(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") applyPassPercentage(draftPass);
-              }}
-              borderRadius="lg"
+            <Segmented
+              label="حد النجاح"
+              value={Number(passPercentage)}
+              onChange={applyPassPercentage}
+              isDisabled={isRefreshing}
+              options={PASS_PRESETS.map((p) => ({ value: p, label: `${p}%` }))}
             />
-            <Button
-              size="sm"
-              colorScheme="blue"
-              onClick={() => applyPassPercentage(draftPass)}
-              isLoading={isRefreshing}
-            >
-              تطبيق
-            </Button>
-          </HStack>
-        </Flex>
+            <Flex gap={2}>
+              <Input
+                {...field}
+                w="72px"
+                dir="ltr"
+                textAlign="center"
+                type="number"
+                min={0}
+                max={100}
+                aria-label="حد نجاح مخصص"
+                value={draftPass}
+                onChange={(e) => setDraftPass(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") applyPassPercentage(draftPass);
+                }}
+              />
+              <ExamButton onClick={() => applyPassPercentage(draftPass)} isLoading={isRefreshing}>
+                تطبيق
+              </ExamButton>
+            </Flex>
+          </Flex>
+        </PanelHeader>
 
-        <Box p={{ base: 4, md: 5 }}>
-          <SimpleGrid columns={{ base: 1, sm: 2, xl: 4 }} spacing={4} mb={5}>
-            <KpiCard
-              label={groupName ? "طلاب المجموعة" : "المشتركون"}
-              value={enrolledTotal}
-              hint={groupName ? `مجموعة ${groupName}` : "الإجمالي الذي تُحسب منه النسب"}
-              accent={NAVY}
-              icon={FiUsers}
-            />
-            <KpiCard
-              label="سلّموا الامتحان"
-              value={examined.count}
-              hint={`${formatPct(examined.percentage)} من المشتركين`}
-              accent="#1D4ED8"
-              icon={FiUserCheck}
-            >
-              <Progress
-                value={Math.min(100, examined.percentage || 0)}
-                size="sm"
-                borderRadius="full"
-                bg={progressTrack}
-                sx={{ "& > div": { bg: "#1D4ED8" } }}
-              />
-            </KpiCard>
-            <KpiCard
-              label="لم يسلّموا"
-              value={notExamined.count}
-              hint={`${formatPct(notExamined.percentage)} من المشتركين · لم يبدأ ${neverStartedCount}`}
-              accent={SLATE}
-              icon={FiUserX}
-            />
-            <KpiCard
-              label="بدأ ولم يسلّم"
-              value={startedNotSubmitted.count || 0}
-              hint={`${formatPct(startedNotSubmitted.percentage)} من المشتركين`}
-              accent={AMBER}
-              icon={FiClock}
-            >
-              <Progress
-                value={Math.min(100, startedNotSubmitted.percentage || 0)}
-                size="sm"
-                borderRadius="full"
-                bg={progressTrack}
-                sx={{ "& > div": { bg: AMBER } }}
-              />
-            </KpiCard>
+        <Grid gap={{ base: 2.5, md: 3 }} mb={4} sx={{ gridTemplateColumns: "repeat(2, minmax(0,1fr))", ...cq(760, { gridTemplateColumns: "repeat(4, minmax(0,1fr))" }) }}>
+          <StatTile
+            inset
+            label={groupName ? "طلاب المجموعة" : "المشتركون"}
+            value={enrolledTotal}
+            hint={groupName ? `مجموعة ${groupName}` : "الإجمالي الذي تُحسب منه النسب"}
+            tone="neutral"
+            icon={LuUsers}
+          />
+          <StatTile inset label="سلّموا الامتحان" value={examined.count} hint={`${formatPct(examined.percentage)} من المشتركين`} icon={LuUserCheck} progress={examined.percentage || 0} />
+          <StatTile inset label="لم يسلّموا" value={notExamined.count} hint={`${formatPct(notExamined.percentage)} من المشتركين · لم يبدأ ${neverStartedCount}`} tone="neutral" icon={LuUserX} progress={notExamined.percentage || 0} />
+          <StatTile inset label="بدأ ولم يسلّم" value={startedNotSubmitted.count || 0} hint={`${formatPct(startedNotSubmitted.percentage)} من المشتركين`} tone="unanswered" icon={LuClock} progress={startedNotSubmitted.percentage || 0} />
+        </Grid>
+
+        <Box borderWidth="1px" borderColor={s.border} borderRadius="xl" p={{ base: 3.5, md: 4 }}>
+          <Text fontSize="sm" fontWeight="700" color={s.heading} mb={3}>
+            نتيجة الذين سلّموا ({examined.count || 0})
+          </Text>
+          <StackedBar h="10px" segments={results.map((r) => ({ key: r.key, value: r.data.count || 0, color: REPORT_COLORS[r.tone] }))} />
+          <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3} mt={4}>
+            {results.map((r) => (
+              <Flex key={r.key} align="center" gap={3} p={3} borderRadius="xl" bg={tones[r.tone].bg}>
+                <Icon as={r.icon} boxSize={5} color={tones[r.tone].fg} flexShrink={0} />
+                <Box flex={1} minW={0}>
+                  <Text fontSize="sm" fontWeight="700" color={tones[r.tone].fg}>
+                    {r.label}
+                  </Text>
+                  <Text fontSize="xs" color={s.muted} lineHeight="1.7">
+                    {formatPct(r.data.percentageOfExamined ?? 0)} من الذين سلّموا · {formatPct(r.data.percentage)} من المشتركين
+                  </Text>
+                </Box>
+                <Text fontSize="2xl" fontWeight="800" color={s.heading}>
+                  {r.data.count || 0}
+                </Text>
+              </Flex>
+            ))}
           </SimpleGrid>
+        </Box>
+      </Panel>
 
-          <Box bg={panelSoft} borderRadius="2xl" p={{ base: 4, md: 5 }}>
-            <Flex justify="space-between" align="center" mb={4} gap={3} flexWrap="wrap">
-              <Box>
-                <Heading size="xs" color={titleColor}>
-                  نتيجة الذين سلّموا
-                </Heading>
-                <Text fontSize="xs" color={muted} mt={1}>
-                  {examined.count || 0} طالب سلّموا · حد النجاح {passPercentage}%
-                </Text>
-              </Box>
-              <Badge colorScheme="blue" variant="subtle" borderRadius="full" px={3}>
-                من المسلّمين ومن إجمالي المشتركين
-              </Badge>
-            </Flex>
-
-            <SplitBar
-              left={passed.count}
-              right={failed.count}
-              leftColor={GREEN}
-              rightColor={RED}
-              track={progressTrack}
+      <Panel p={{ base: 4, md: 5 }}>
+        <PanelHeader title="الطلاب الذين سلّموا" subtitle={`${examinedStudents.length} طالب · الدرجة ونسبة النجاح حسب حد ${passPercentage}%`} />
+        <Flex wrap="wrap" gap={2} mb={3} justify="space-between">
+          <Box maxW="full" minW={0}>
+            <Segmented
+              label="تصفية حسب النتيجة"
+              value={examinedFilter}
+              onChange={setExaminedFilter}
+              options={[
+                { value: "all", label: "الكل", count: examinedStudents.length },
+                { value: "passed", label: "ناجحون", count: passed.count || 0, dot: REPORT_COLORS.correct },
+                { value: "failed", label: "راسبون", count: failed.count || 0, dot: REPORT_COLORS.wrong },
+              ]}
             />
-
-            <SimpleGrid columns={{ base: 1, md: 2 }} spacing={4} mt={4}>
-              <Box bg={cardBg} borderRadius="xl" p={4} borderWidth="1px" borderColor={border}>
-                <HStack justify="space-between" mb={1}>
-                  <HStack>
-                    <Icon as={FiCheckCircle} color={GREEN} />
-                    <Text fontWeight="bold">ناجحون</Text>
-                  </HStack>
-                  <Text fontSize="2xl" fontWeight="black" color={GREEN} lineHeight="1">
-                    {passed.count || 0}
-                  </Text>
-                </HStack>
-                <Text fontSize="sm" color={muted}>
-                  {formatPct(passed.percentageOfExamined ?? 0)} من الذين سلّموا
-                  {" · "}
-                  {formatPct(passed.percentage)} من المشتركين
-                </Text>
-              </Box>
-              <Box bg={cardBg} borderRadius="xl" p={4} borderWidth="1px" borderColor={border}>
-                <HStack justify="space-between" mb={1}>
-                  <HStack>
-                    <Icon as={FiXCircle} color={RED} />
-                    <Text fontWeight="bold">راسبون</Text>
-                  </HStack>
-                  <Text fontSize="2xl" fontWeight="black" color={RED} lineHeight="1">
-                    {failed.count || 0}
-                  </Text>
-                </HStack>
-                <Text fontSize="sm" color={muted}>
-                  {formatPct(failed.percentageOfExamined ?? 0)} من الذين سلّموا
-                  {" · "}
-                  {formatPct(failed.percentage)} من المشتركين
-                </Text>
-              </Box>
-            </SimpleGrid>
           </Box>
-        </Box>
-      </Box>
-
-      <Box
-        bg={cardBg}
-        borderWidth="1px"
-        borderColor={border}
-        borderRadius="2xl"
-        overflow="hidden"
-        boxShadow="sm"
-      >
-        <Flex
-          px={{ base: 4, md: 5 }}
-          py={4}
-          borderBottomWidth="1px"
-          borderColor={border}
-          justify="space-between"
-          align={{ base: "stretch", md: "center" }}
-          gap={3}
-          direction={{ base: "column", md: "row" }}
-        >
-          <Box>
-            <Heading size="sm" color={titleColor}>
-              الطلاب الذين سلّموا
-            </Heading>
-            <Text fontSize="sm" color={muted} mt={1}>
-              {examinedStudents.length} طالب · الدرجة ونسبة النجاح حسب حد {passPercentage}%
-            </Text>
-          </Box>
+          <SearchField value={examinedQuery} onChange={setExaminedQuery} placeholder="بحث بالاسم أو الإيميل" flex={{ base: "1 1 100%", md: "0 1 260px" }} />
         </Flex>
-
-        <Box px={{ base: 4, md: 5 }} py={4}>
-          <Flex gap={3} mb={3} direction={{ base: "column", md: "row" }} align={{ md: "center" }}>
-            <ButtonGroup size="sm" variant="outline" flexWrap="wrap">
-              <Button
-                colorScheme={examinedFilter === "all" ? "blue" : "gray"}
-                variant={examinedFilter === "all" ? "solid" : "outline"}
-                onClick={() => setExaminedFilter("all")}
-              >
-                الكل ({examinedStudents.length})
-              </Button>
-              <Button
-                colorScheme={examinedFilter === "passed" ? "green" : "gray"}
-                variant={examinedFilter === "passed" ? "solid" : "outline"}
-                onClick={() => setExaminedFilter("passed")}
-              >
-                ناجحون ({passed.count || 0})
-              </Button>
-              <Button
-                colorScheme={examinedFilter === "failed" ? "red" : "gray"}
-                variant={examinedFilter === "failed" ? "solid" : "outline"}
-                onClick={() => setExaminedFilter("failed")}
-              >
-                راسبون ({failed.count || 0})
-              </Button>
-            </ButtonGroup>
-            <InputGroup size="sm" maxW={{ md: "260px" }} ms={{ md: "auto" }}>
-              <InputRightElement pointerEvents="none">
-                <Icon as={FiSearch} color={muted} />
-              </InputRightElement>
-              <Input
-                placeholder="بحث بالاسم أو الإيميل"
-                value={examinedQuery}
-                onChange={(e) => setExaminedQuery(e.target.value)}
-                borderRadius="lg"
-                pe={9}
-              />
-            </InputGroup>
-          </Flex>
-
-          {filteredExamined.length === 0 ? (
-            <Flex minH="88px" align="center" justify="center" bg={panelSoft} borderRadius="xl">
-              <Text fontSize="sm" color={muted}>
-                لا يوجد طلاب في هذا التصنيف
+        <StudentTable
+          columns={EXAMINED_COLS}
+          head={["#", "اسم الطالب", "الدرجة", "النسبة", "النتيجة"]}
+          rows={filteredExamined}
+          render={(student) => (
+            <>
+              <StudentName student={student} meta={formatStartedAt(student.submittedAt) ? `سُلِّم ${formatStartedAt(student.submittedAt)}` : ""} />
+              <Text className="wide-only" fontSize="sm" fontWeight="700" color={s.text} dir="ltr" textAlign="right">
+                {student.obtainedGrade}/{student.totalGrade}
               </Text>
-            </Flex>
-          ) : (
-            <Box
-              borderWidth="1px"
-              borderColor={border}
-              borderRadius="xl"
-              overflow="hidden"
-              maxH="420px"
-              overflowY="auto"
-            >
-              <Flex
-                px={3.5}
-                py={2.5}
-                bg={headerBg}
-                fontSize="xs"
-                fontWeight="bold"
-                color={muted}
-                position="sticky"
-                top={0}
-                zIndex={1}
-                gap={2}
-              >
-                <Text w="36px">م</Text>
-                <Text flex={1.4}>اسم الطالب</Text>
-                <Text w="88px" textAlign="center" display={{ base: "none", sm: "block" }}>
-                  الدرجة
+              <Box textAlign={{ base: "end", md: "start" }}>
+                <Text fontSize="sm" fontWeight="800" color={s.heading}>
+                  {formatPct(student.percentage)}
                 </Text>
-                <Text w="72px" textAlign="center">
-                  النسبة
+                <Text className="narrow-only" fontSize="xs" color={s.muted} dir="ltr">
+                  {student.obtainedGrade}/{student.totalGrade}
                 </Text>
-                <Text w="88px" textAlign="end">
-                  النتيجة
-                </Text>
-              </Flex>
-              <VStack align="stretch" spacing={0}>
-                {filteredExamined.map((student, index) => (
-                  <Flex
-                    key={student.studentId ?? `${student.studentEmail}-${index}`}
-                    px={3.5}
-                    py={3}
-                    align="center"
-                    gap={2}
-                    borderBottomWidth={index === filteredExamined.length - 1 ? 0 : "1px"}
-                    borderColor={rowBorder}
-                    _hover={{ bg: panelSoft }}
-                  >
-                    <Text w="36px" fontSize="sm" color={muted} fontWeight="bold">
-                      {index + 1}
-                    </Text>
-                    <Box flex={1.4} minW={0}>
-                      <Text fontWeight="semibold" noOfLines={1}>
-                        {student.studentName}
-                      </Text>
-                      <Text fontSize="xs" color={muted} dir="ltr" textAlign="left" noOfLines={1}>
-                        {student.studentEmail || "—"}
-                      </Text>
-                      {formatStartedAt(student.submittedAt) ? (
-                        <Text fontSize="xs" color={muted} mt={0.5}>
-                          سُلِّم {formatStartedAt(student.submittedAt)}
-                        </Text>
-                      ) : null}
-                    </Box>
-                    <Text
-                      w="88px"
-                      textAlign="center"
-                      fontSize="sm"
-                      fontWeight="bold"
-                      display={{ base: "none", sm: "block" }}
-                    >
-                      {student.obtainedGrade}/{student.totalGrade}
-                    </Text>
-                    <Text w="72px" textAlign="center" fontSize="sm" fontWeight="black" color={NAVY}>
-                      {formatPct(student.percentage)}
-                    </Text>
-                    <Badge
-                      colorScheme={student.passed ? "green" : "red"}
-                      variant="subtle"
-                      borderRadius="full"
-                      px={2.5}
-                      w="88px"
-                      textAlign="center"
-                    >
-                      {student.passed ? "ناجح" : "راسب"}
-                    </Badge>
-                  </Flex>
-                ))}
-              </VStack>
-            </Box>
+              </Box>
+              <Box>
+                <Pill tone={student.passed ? "correct" : "wrong"}>{student.passed ? "ناجح" : "راسب"}</Pill>
+              </Box>
+            </>
           )}
-        </Box>
-      </Box>
+        />
+      </Panel>
 
-      <Box
-        bg={cardBg}
-        borderWidth="1px"
-        borderColor={border}
-        borderRadius="2xl"
-        overflow="hidden"
-        boxShadow="sm"
-      >
-        <Flex
-          px={{ base: 4, md: 5 }}
-          py={4}
-          borderBottomWidth="1px"
-          borderColor={border}
-          justify="space-between"
-          align={{ base: "stretch", md: "center" }}
-          gap={3}
-          direction={{ base: "column", md: "row" }}
-        >
-          <Box>
-            <Heading size="sm" color={titleColor}>
-              الطلاب الذين لم يسلّموا
-            </Heading>
-            <Text fontSize="sm" color={muted} mt={1}>
-              {students.length} طالب
-              {groupName ? ` في مجموعة ${groupName}` : ""}
-            </Text>
-          </Box>
-          <Button
-            size="sm"
-            colorScheme="green"
-            variant="outline"
-            leftIcon={<Icon as={FaFileExcel} />}
-            onClick={handleExportNotExaminedExcel}
-            isDisabled={isRefreshing || students.length === 0}
-          >
+      <Panel p={{ base: 4, md: 5 }}>
+        <PanelHeader title="الطلاب الذين لم يسلّموا" subtitle={`${students.length} طالب${groupName ? ` في مجموعة ${groupName}` : ""}`}>
+          <ExamButton icon={FaFileExcel} onClick={handleExportNotExaminedExcel} isDisabled={isRefreshing || students.length === 0} sx={{ "& svg": { color: "#16A34A" } }}>
             تنزيل Excel
-          </Button>
+          </ExamButton>
+        </PanelHeader>
+        <Flex wrap="wrap" gap={2} mb={3} justify="space-between">
+          <Box maxW="full" minW={0}>
+            <Segmented
+              label="تصفية حسب الحالة"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: "all", label: "الكل", count: students.length },
+                { value: "never_started", label: "لم يبدأ", count: neverStartedCount },
+                { value: "in_progress", label: "بدأ ولم يسلّم", count: startedNotSubmitted.count || 0, dot: REPORT_COLORS.unanswered },
+              ]}
+            />
+          </Box>
+          <SearchField value={query} onChange={setQuery} placeholder="بحث بالاسم أو الإيميل" flex={{ base: "1 1 100%", md: "0 1 260px" }} />
         </Flex>
-
-        <Box px={{ base: 4, md: 5 }} py={4}>
-          <Flex gap={3} mb={3} direction={{ base: "column", md: "row" }} align={{ md: "center" }}>
-            <ButtonGroup size="sm" variant="outline" flexWrap="wrap">
-              <Button
-                colorScheme={statusFilter === "all" ? "blue" : "gray"}
-                variant={statusFilter === "all" ? "solid" : "outline"}
-                onClick={() => setStatusFilter("all")}
-              >
-                الكل ({students.length})
-              </Button>
-              <Button
-                colorScheme={statusFilter === "never_started" ? "gray" : "gray"}
-                variant={statusFilter === "never_started" ? "solid" : "outline"}
-                onClick={() => setStatusFilter("never_started")}
-              >
-                لم يبدأ ({neverStartedCount})
-              </Button>
-              <Button
-                colorScheme={statusFilter === "in_progress" ? "orange" : "gray"}
-                variant={statusFilter === "in_progress" ? "solid" : "outline"}
-                onClick={() => setStatusFilter("in_progress")}
-              >
-                بدأ ولم يسلّم ({startedNotSubmitted.count || 0})
-              </Button>
-            </ButtonGroup>
-            <InputGroup size="sm" maxW={{ md: "260px" }} ms={{ md: "auto" }}>
-              <InputRightElement pointerEvents="none">
-                <Icon as={FiSearch} color={muted} />
-              </InputRightElement>
-              <Input
-                placeholder="بحث بالاسم أو الإيميل"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                borderRadius="lg"
-                pe={9}
-              />
-            </InputGroup>
-          </Flex>
-
-          {filteredStudents.length === 0 ? (
-            <Flex minH="88px" align="center" justify="center" bg={panelSoft} borderRadius="xl">
-              <Text fontSize="sm" color={muted}>
-                لا يوجد طلاب في هذا التصنيف
-              </Text>
-            </Flex>
-          ) : (
-            <Box
-              borderWidth="1px"
-              borderColor={border}
-              borderRadius="xl"
-              overflow="hidden"
-              maxH="420px"
-              overflowY="auto"
-            >
-              <Flex
-                px={3.5}
-                py={2.5}
-                bg={headerBg}
-                fontSize="xs"
-                fontWeight="bold"
-                color={muted}
-                position="sticky"
-                top={0}
-                zIndex={1}
-              >
-                <Text w="44px">م</Text>
-                <Text flex={1}>اسم الطالب</Text>
-                <Text flex={1} display={{ base: "none", md: "block" }}>
-                  البريد
-                </Text>
-                <Text w="130px" textAlign="end">
-                  الحالة
-                </Text>
-              </Flex>
-              <VStack align="stretch" spacing={0}>
-                {filteredStudents.map((student, index) => {
-                  const meta = statusMeta(student.examStatus);
-                  return (
-                    <Flex
-                      key={student.studentId ?? `${student.studentEmail}-${index}`}
-                      px={3.5}
-                      py={3}
-                      align="center"
-                      gap={3}
-                      borderBottomWidth={index === filteredStudents.length - 1 ? 0 : "1px"}
-                      borderColor={rowBorder}
-                      _hover={{ bg: panelSoft }}
-                    >
-                      <Text w="44px" fontSize="sm" color={muted} fontWeight="bold">
-                        {index + 1}
-                      </Text>
-                      <Box flex={1} minW={0}>
-                        <Text fontWeight="semibold" noOfLines={1}>
-                          {student.studentName}
-                        </Text>
-                        <Text
-                          fontSize="xs"
-                          color={muted}
-                          dir="ltr"
-                          textAlign="left"
-                          display={{ base: "block", md: "none" }}
-                        >
-                          {student.studentEmail || "—"}
-                        </Text>
-                        {inProgressDetail(student) ? (
-                          <Text fontSize="xs" color="orange.600" mt={0.5} noOfLines={2}>
-                            {inProgressDetail(student)}
-                          </Text>
-                        ) : null}
-                      </Box>
-                      <Text
-                        flex={1}
-                        fontSize="sm"
-                        color={muted}
-                        dir="ltr"
-                        textAlign="left"
-                        noOfLines={1}
-                        display={{ base: "none", md: "block" }}
-                      >
-                        {student.studentEmail || "—"}
-                      </Text>
-                      <Badge
-                        colorScheme={meta.color}
-                        variant="subtle"
-                        borderRadius="full"
-                        px={2.5}
-                        w="130px"
-                        textAlign="center"
-                        display="inline-flex"
-                        justifyContent="center"
-                        alignItems="center"
-                        gap={1}
-                      >
-                        <Icon as={meta.icon} boxSize={3} />
-                        {meta.label}
-                      </Badge>
-                    </Flex>
-                  );
-                })}
-              </VStack>
-            </Box>
-          )}
-        </Box>
-      </Box>
+        <StudentTable
+          columns={PENDING_COLS}
+          head={["#", "اسم الطالب", "الحالة"]}
+          rows={filteredStudents}
+          render={(student) => {
+            const meta = statusMeta(student.examStatus);
+            return (
+              <>
+                <StudentName student={student} meta={inProgressDetail(student)} metaColor={tones.unanswered.fg} />
+                <Box>
+                  <Pill tone={meta.tone} icon={meta.icon}>
+                    {meta.label}
+                  </Pill>
+                </Box>
+              </>
+            );
+          }}
+        />
+      </Panel>
     </VStack>
   );
 }

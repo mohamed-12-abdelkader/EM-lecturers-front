@@ -1,11 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Box, VStack, Heading, Text, Spinner, Center, Alert, AlertIcon, IconButton, HStack, useToast,
+  Box, VStack, Heading, Text, Spinner, Center, Alert, AlertIcon, IconButton, useToast,
   Modal, ModalOverlay, ModalContent, ModalHeader, ModalFooter, ModalBody, ModalCloseButton,
-  Button, Input, Tooltip, InputGroup, InputRightElement, Image, useColorModeValue, Flex,
-  SimpleGrid, Textarea, Select, Badge,
+  Button, Input, InputGroup, InputLeftElement, Image, useColorModeValue, Flex,
+  SimpleGrid, Textarea, Select, Badge, Icon,
 } from "@chakra-ui/react";
-import { AiFillEdit, AiFillDelete, AiOutlineCloseCircle, AiOutlineRobot } from "react-icons/ai";
+import { AiOutlineCloseCircle } from "react-icons/ai";
+import {
+  LuFilePlus2, LuFileQuestion, LuFileSpreadsheet, LuImagePlus, LuLayoutGrid, LuList, LuPencil,
+  LuPercent, LuRotateCw, LuSearch, LuSparkles, LuTrash2, LuTrendingDown, LuTrendingUp, LuUsers,
+} from "react-icons/lu";
 import baseUrl from "../../api/baseUrl";
 import BrandLoadingScreen from "../../components/loading/BrandLoadingScreen";
 import { useParams, useNavigate } from "react-router-dom";
@@ -13,14 +17,18 @@ import UserType from "../../Hooks/auth/userType";
 import { useTeacherCourseGroups } from "../../Hooks/course/useCourseGroups";
 import { fetchExamGrades } from "../../api/courseAssignmentReportsApi";
 import { normalizeStudyGroups } from "./utils/examReportUtils";
-import { FaAlignLeft, FaBookOpen, FaUser, FaImage, FaChartBar, FaCompass, FaFilePdf, FaFileWord, FaUserPlus } from "react-icons/fa";
+import { FaFilePdf } from "react-icons/fa";
 import {
   exportExamQuestionsAsPdf,
   exportExamQuestionsAsWord,
 } from "./utils/exportExamQuestionsDocument";
-import { BiSearch } from "react-icons/bi";
-import { FiDownload } from "react-icons/fi";
-import { PlatformExamTeacherCard } from "./components/PlatformExamQuestionCard";
+import TeacherExamHeader, {
+  EXAM_ACCENT,
+  ExamButton,
+  ExamIconAction,
+  useExamSurface,
+} from "./components/TeacherExamHeader";
+import TeacherExamQuestionCard from "./components/TeacherExamQuestionCard";
 import AiQuestionExtractionModal from "./components/AiQuestionExtractionModal";
 import EssayQuestionModal from "../../components/exam/EssayQuestionModal";
 import LateAccessGrantModal from "./components/LateAccessGrantModal";
@@ -48,6 +56,17 @@ import {
 
 const GRADES_PAGE_SIZE = 20;
 const LETTER_KEYS = ["A", "B", "C", "D"];
+const QUESTION_KINDS = [
+  { value: "text", label: "اختيار من متعدد" },
+  { value: "image", label: "سؤال مصوّر" },
+  { value: "essay", label: "مقالي" },
+];
+
+function getQuestionKind(q) {
+  if (String(q?.type || "").toUpperCase() === "ESSAY") return "essay";
+  if (q?.type === "IMAGE" || (!q?.text?.trim() && q?.image)) return "image";
+  return "text";
+}
 
 function getChoiceLetter(choice, index = 0) {
   const raw = choice?.letter || LETTER_KEYS[index] || String.fromCharCode(65 + index);
@@ -123,6 +142,9 @@ const Exam = () => {
   const [essayModalOpen, setEssayModalOpen] = useState(false);
   const [examTourOpen, setExamTourOpen] = useState(false);
   const [lateAccessOpen, setLateAccessOpen] = useState(false);
+  const [questionSearch, setQuestionSearch] = useState("");
+  const [questionFilter, setQuestionFilter] = useState("all");
+  const [questionsLayout, setQuestionsLayout] = useState("grid");
   const questionImageInputRef = useRef(null);
 
   const token = localStorage.getItem("token");
@@ -577,15 +599,11 @@ const Exam = () => {
     }
   };
 
-  const pageBg = useColorModeValue("#F4F7FB", "gray.950");
-  const teacherCardBg = useColorModeValue("white", "gray.800");
-  const teacherCardBorder = useColorModeValue("gray.200", "gray.700");
-  const teacherHeadingColor = useColorModeValue("gray.900", "white");
-  const mutedText = useColorModeValue("gray.500", "gray.400");
+  const surface = useExamSurface();
+  const teacherHeadingColor = surface.heading;
+  const mutedText = surface.muted;
   const previewBg = useColorModeValue("gray.50", "gray.900");
   const previewBorder = useColorModeValue("gray.200", "gray.700");
-  const softBlue = useColorModeValue("blue.50", "whiteAlpha.100");
-  const BLUE = "#3182CE";
 
   if (!isStaff) {
     if (!student) {
@@ -670,11 +688,16 @@ const Exam = () => {
 
   if (error) {
     return (
-      <Center minH="60vh">
-        <Alert status="error" borderRadius="md">
-          <AlertIcon />
-          {error}
-        </Alert>
+      <Center minH="70vh" px={4} dir="rtl">
+        <VStack spacing={4} maxW="md" w="full">
+          <Alert status="error" borderRadius="xl">
+            <AlertIcon />
+            {error}
+          </Alert>
+          <ExamButton icon={LuRotateCw} onClick={fetchQuestions}>
+            إعادة المحاولة
+          </ExamButton>
+        </VStack>
       </Center>
     );
   }
@@ -685,353 +708,155 @@ const Exam = () => {
       ? `${examMeta.durationMinutes} دقيقة`
       : "بدون حد زمني";
 
+  const totalGrade =
+    Math.round(questions.reduce((sum, q) => sum + (Number(q.grade ?? 1) || 0), 0) * 100) / 100;
+
+  const questionTerm = questionSearch.trim().toLowerCase();
+  const visibleQuestions = questions
+    .map((q, idx) => ({ q, idx }))
+    .filter(({ q, idx }) => {
+      if (questionFilter !== "all" && getQuestionKind(q) !== questionFilter) return false;
+      if (!questionTerm) return true;
+      return (
+        String(idx + 1) === questionTerm ||
+        [q.text, q.passageText, ...(q.choices || []).map((c) => c.text)].some((v) =>
+          String(v || "").toLowerCase().includes(questionTerm),
+        )
+      );
+    });
+  const kindCounts = questions.reduce((acc, q) => {
+    const kind = getQuestionKind(q);
+    acc[kind] = (acc[kind] || 0) + 1;
+    return acc;
+  }, {});
+  const availableKinds = QUESTION_KINDS.filter((k) => kindCounts[k.value]);
+
+  const resetQuestionFilters = () => {
+    setQuestionSearch("");
+    setQuestionFilter("all");
+  };
+
+  const panelProps = {
+    bg: surface.card,
+    borderWidth: "1px",
+    borderColor: surface.border,
+    borderRadius: "2xl",
+    boxShadow: surface.shadow,
+  };
+  const fieldProps = {
+    h: "40px",
+    fontSize: "sm",
+    borderRadius: "lg",
+    bg: surface.card,
+    borderColor: surface.border,
+    _hover: { borderColor: surface.borderStrong },
+    _focusVisible: { borderColor: EXAM_ACCENT, boxShadow: `0 0 0 1px ${EXAM_ACCENT}` },
+  };
+  const zoomImage = (src) => {
+    setImageModalSrc(src);
+    setImageModalOpen(true);
+  };
+
   return (
     <Box
       minH="100vh"
-      bg={pageBg}
       dir="rtl"
       fontFamily="'Cairo', 'Segoe UI', Tahoma, sans-serif"
-      pb={{ base: 10, md: 14 }}
+      pt={{ base: 1, md: 2 }}
+      pb={{ base: 8, md: 10 }}
     >
-      {/* Hero */}
-      <Box
-        data-tour-id="platform-exam-hero"
-        position="relative"
-        overflow="hidden"
-        bg={`linear-gradient(125deg, #0B1F3A 0%, ${BLUE} 55%, #2B6CB0 100%)`}
-        pt={{ base: "4.75rem", md: "5.25rem" }}
-        pb={{ base: 6, md: 7 }}
-      >
-        <Box
-          position="absolute"
-          inset={0}
-          opacity={0.25}
-          pointerEvents="none"
-          style={{
-            backgroundImage:
-              "radial-gradient(rgba(255,255,255,0.35) 1px, transparent 1px)",
-            backgroundSize: "22px 22px",
-            maskImage: "radial-gradient(ellipse 70% 60% at 70% 40%, black, transparent)",
+      <Box maxW="1200px" mx="auto">
+        <TeacherExamHeader
+          title={examTitle}
+          courseTitle={examMeta?.courseTitle}
+          questionsCount={questions.length}
+          totalGrade={totalGrade}
+          durationLabel={durationLabel}
+          showGrades={showGrades}
+          onShowQuestions={() => setShowGrades(false)}
+          onShowGrades={() => {
+            if (!showGrades && gradesData.length === 0 && !gradesLoading) fetchGrades();
+            setShowGrades(true);
+          }}
+          onReport={() => navigate(`/exam/${examId}/report`)}
+          onAiExtract={() => setAiExtractionModalOpen(true)}
+          onAddEssay={() => setEssayModalOpen(true)}
+          onLateAccess={() => {
+            if (gradesData.length === 0) fetchGrades();
+            setLateAccessOpen(true);
+          }}
+          onExportPdf={handleExportQuestionsPdf}
+          onExportWord={handleExportQuestionsWord}
+          exportingPdf={exportingPdf}
+          exportingWord={exportingWord}
+          onStartTour={() => {
+            setShowGrades(false);
+            resetQuestionFilters();
+            setExamTourOpen(true);
           }}
         />
-        <Box maxW="6xl" mx="auto" px={{ base: 4, md: 6 }} position="relative" zIndex={1}>
+
+      {showGrades ? (
+        <Box w="full" {...panelProps} p={{ base: 4, md: 6 }}>
           <Flex
             direction={{ base: "column", md: "row" }}
-            align={{ base: "stretch", md: "flex-start" }}
-            justify="space-between"
-            gap={4}
-          >
-            <Box minW={0} flex={1}>
-              <HStack spacing={2} mb={2} flexWrap="wrap">
-                <Badge
-                  bg="whiteAlpha.200"
-                  color="white"
-                  borderRadius="full"
-                  px={2.5}
-                  py={0.5}
-                  fontSize="11px"
-                  fontWeight="800"
-                >
-                  امتحان شامل
-                </Badge>
-                <Badge
-                  bg="whiteAlpha.150"
-                  color="whiteAlpha.900"
-                  borderRadius="full"
-                  px={2.5}
-                  fontSize="11px"
-                >
-                  {questions.length} سؤال
-                </Badge>
-              </HStack>
-              <Heading
-                as="h1"
-                fontSize={{ base: "xl", md: "2xl" }}
-                fontWeight="800"
-                color="white"
-                letterSpacing="-0.02em"
-                lineHeight="1.3"
-                noOfLines={2}
-              >
-                {examTitle}
-              </Heading>
-              <Text mt={2} fontSize="sm" color="whiteAlpha.800">
-                {durationLabel}
-                {examMeta?.courseTitle ? `  ·  ${examMeta.courseTitle}` : ""}
-                {"  ·  "}يدعم LaTeX والرموز الكيميائية
-              </Text>
-            </Box>
-
-            <HStack spacing={2} flexWrap="wrap" justify={{ base: "flex-start", md: "flex-end" }}>
-              <Button
-                data-tour-id="platform-exam-export-pdf"
-                size="sm"
-                bg="red.500"
-                color="white"
-                borderRadius="lg"
-                leftIcon={<FaFilePdf />}
-                onClick={handleExportQuestionsPdf}
-                isLoading={exportingPdf}
-                isDisabled={!questions.length}
-                _hover={{ bg: "red.600" }}
-              >
-                تصدير PDF
-              </Button>
-              <Button
-                data-tour-id="platform-exam-export-word"
-                size="sm"
-                bg="blue.500"
-                color="white"
-                borderRadius="lg"
-                leftIcon={<FaFileWord />}
-                onClick={handleExportQuestionsWord}
-                isLoading={exportingWord}
-                isDisabled={!questions.length}
-                _hover={{ bg: "blue.600" }}
-              >
-                تصدير Word
-              </Button>
-              <Button
-                data-tour-id="platform-exam-tour-btn"
-                size="sm"
-                variant="ghost"
-                color="white"
-                borderRadius="lg"
-                leftIcon={<FaCompass />}
-                onClick={() => {
-                  setShowGrades(false);
-                  setExamTourOpen(true);
-                }}
-                _hover={{ bg: "whiteAlpha.200" }}
-              >
-                جولة
-              </Button>
-              <Button
-                size="sm"
-                bg="whiteAlpha.200"
-                color="white"
-                borderRadius="lg"
-                leftIcon={<FaAlignLeft />}
-                onClick={() => setEssayModalOpen(true)}
-                _hover={{ bg: "whiteAlpha.300" }}
-              >
-                سؤال مقالي
-              </Button>
-              <Button
-                data-tour-id="platform-exam-ai"
-                size="sm"
-                bg="whiteAlpha.200"
-                color="white"
-                borderRadius="lg"
-                leftIcon={<AiOutlineRobot />}
-                onClick={() => setAiExtractionModalOpen(true)}
-                _hover={{ bg: "whiteAlpha.300" }}
-              >
-                ذكاء اصطناعي
-              </Button>
-              <Button
-                data-tour-id="platform-exam-grades"
-                size="sm"
-                bg={showGrades ? "white" : "orange.400"}
-                color={showGrades ? "blue.700" : "white"}
-                borderRadius="lg"
-                leftIcon={<FaUser />}
-                onClick={() => {
-                  if (!showGrades && gradesData.length === 0) fetchGrades();
-                  setShowGrades((prev) => !prev);
-                }}
-                _hover={{ opacity: 0.92 }}
-              >
-                {showGrades ? "الأسئلة" : "الدرجات"}
-              </Button>
-              <Button
-                size="sm"
-                bg="orange.400"
-                color="white"
-                borderRadius="lg"
-                leftIcon={<FaUserPlus />}
-                onClick={() => {
-                  if (gradesData.length === 0) fetchGrades();
-                  setLateAccessOpen(true);
-                }}
-                _hover={{ bg: "orange.500" }}
-              >
-                محاولة إضافية
-              </Button>
-              <Button
-                data-tour-id="platform-exam-report"
-                size="sm"
-                bg="whiteAlpha.200"
-                color="white"
-                borderRadius="lg"
-                leftIcon={<FaChartBar />}
-                onClick={() => navigate(`/exam/${examId}/report`)}
-                _hover={{ bg: "whiteAlpha.300" }}
-              >
-                التقرير
-              </Button>
-            </HStack>
-          </Flex>
-
-          {/* mini stats strip */}
-          <SimpleGrid columns={{ base: 2, sm: 3 }} spacing={2} mt={5} maxW="lg">
-            {[
-              { label: "الأسئلة", value: questions.length },
-              { label: "المدة", value: examMeta?.durationMinutes || "—" },
-              { label: "العرض", value: showGrades ? "درجات" : "أسئلة" },
-            ].map((item) => (
-              <Box
-                key={item.label}
-                bg="whiteAlpha.150"
-                borderWidth="1px"
-                borderColor="whiteAlpha.250"
-                borderRadius="xl"
-                px={3}
-                py={2.5}
-              >
-                <Text fontSize="10px" color="whiteAlpha.700" fontWeight="600">
-                  {item.label}
-                </Text>
-                <Text fontSize="md" fontWeight="800" color="white" mt={0.5}>
-                  {item.value}
-                </Text>
-              </Box>
-            ))}
-          </SimpleGrid>
-        </Box>
-      </Box>
-
-      <Box maxW="6xl" mx="auto" px={{ base: 3, sm: 4, md: 6 }} mt={{ base: -3, md: -4 }} position="relative" zIndex={2}>
-      {showGrades ? (
-        <Box
-          w="full"
-          bg={teacherCardBg}
-          borderWidth="1px"
-          borderColor={teacherCardBorder}
-          borderRadius="2xl"
-          shadow="sm"
-          p={{ base: 4, md: 5 }}
-        >
-          <Flex
-            direction={{ base: "column", sm: "row" }}
-            align={{ base: "stretch", sm: "center" }}
+            align={{ base: "stretch", md: "center" }}
             justify="space-between"
             gap={3}
-            mb={{ base: 4, md: 5 }}
+            mb={5}
           >
             <Box>
-              <Text fontSize="xs" fontWeight="700" color={BLUE} mb={1}>
-                نتائج الطلاب
-              </Text>
-              <Heading size="md" color={teacherHeadingColor}>
-                {examMeta?.examTitle || "درجات الطلاب في الامتحان"}
+              <Heading as="h2" fontFamily="inherit" fontSize="lg" fontWeight="800" color={teacherHeadingColor}>
+                درجات الطلاب
               </Heading>
+              <Text fontSize="sm" color={mutedText} mt={0.5}>
+                نتائج تسليمات الطلاب في هذا الامتحان
+              </Text>
             </Box>
-            <HStack spacing={2} flexWrap="wrap" justify={{ base: "flex-start", sm: "flex-end" }}>
-              <Select
-                size="sm"
-                maxW="200px"
-                value={String(gradesGroupId ?? "")}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  setGradesGroupId(value);
-                  setGradesCurrentPage(1);
-                  fetchGrades(value);
-                }}
-                isDisabled={gradesLoading}
-                borderRadius="lg"
-              >
-                <option value="">كل المجموعات</option>
-                {studyGroups.map((group) => (
-                  <option key={group.id} value={group.id}>
-                    {group.name}
-                  </option>
-                ))}
-              </Select>
-              {gradesData.length > 0 && (
-                <>
-                  <Button
-                    colorScheme="green"
-                    variant="outline"
-                    size="sm"
-                    leftIcon={<FiDownload />}
-                    onClick={handleExportGrades}
-                    borderRadius="lg"
-                  >
-                    Excel
-                  </Button>
-                  <Button
-                    colorScheme="red"
-                    variant="outline"
-                    size="sm"
-                    leftIcon={<FaFilePdf />}
-                    onClick={handleExportGradesPdf}
-                    isLoading={isExportingGradesPdf}
-                    loadingText="..."
-                    borderRadius="lg"
-                  >
-                    PDF
-                  </Button>
-                </>
-              )}
-              <Button
-                colorScheme="blue"
-                size="sm"
-                leftIcon={<FaChartBar />}
-                onClick={() => navigate(`/exam/${examId}/report`)}
-                borderRadius="lg"
-              >
-                تقرير الأسئلة
-              </Button>
-            </HStack>
+            {gradesData.length > 0 && (
+              <Flex gap={2}>
+                <ExamButton
+                  icon={LuFileSpreadsheet}
+                  onClick={handleExportGrades}
+                  flex={{ base: 1, md: "none" }}
+                >
+                  تصدير Excel
+                </ExamButton>
+                <ExamButton
+                  icon={FaFilePdf}
+                  onClick={handleExportGradesPdf}
+                  isLoading={isExportingGradesPdf}
+                  loadingText="جارٍ التصدير"
+                  flex={{ base: 1, md: "none" }}
+                >
+                  تصدير PDF
+                </ExamButton>
+              </Flex>
+            )}
           </Flex>
-          <Box w="full" maxW={{ base: "100%", sm: "420px" }} mb={{ base: 4, md: 5 }}>
-            <InputGroup size="md">
-              <Input
-                placeholder="ابحث بالاسم أو الإيميل أو الهاتف أو رقم الطالب..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                borderRadius="xl"
-                bg={softBlue}
-                borderColor={teacherCardBorder}
-                _focus={{ borderColor: "blue.500", boxShadow: "0 0 0 1px var(--chakra-colors-blue-500)" }}
-                fontSize="sm"
-              />
-              <InputRightElement pointerEvents="none" height="100%">
-                <BiSearch color="gray.400" boxSize={5} />
-              </InputRightElement>
-            </InputGroup>
-          </Box>
           {gradesStats ? (
-            <SimpleGrid columns={{ base: 2, md: 4 }} spacing={3} mb={{ base: 4, md: 5 }}>
+            <SimpleGrid columns={{ base: 2, lg: 4 }} spacing={3} mb={5}>
               {[
-                { label: "عدد الطلاب", value: gradesStats.totalStudents ?? gradesData.length, color: "blue.600" },
+                { label: "عدد الطلاب", value: gradesStats.totalStudents ?? gradesData.length, icon: LuUsers },
                 {
                   label: "متوسط النسبة",
                   value: gradesStats.averageGrade != null ? `${Math.round(Number(gradesStats.averageGrade))}%` : "—",
-                  color: "blue.500",
+                  icon: LuPercent,
                 },
                 {
                   label: "أعلى درجة",
                   value: gradesStats.maxGrade ?? "—",
                   suffix: gradesStats.totalGrade != null ? ` / ${gradesStats.totalGrade}` : null,
-                  color: "green.600",
+                  icon: LuTrendingUp,
                 },
-                { label: "أقل درجة", value: gradesStats.minGrade ?? "—", color: "orange.500" },
+                { label: "أقل درجة", value: gradesStats.minGrade ?? "—", icon: LuTrendingDown },
               ].map((stat) => (
-                <Box
-                  key={stat.label}
-                  bg={softBlue}
-                  borderWidth="1px"
-                  borderColor={teacherCardBorder}
-                  borderRadius="xl"
-                  p={3.5}
-                  textAlign="center"
-                >
-                  <Text fontSize="xs" color={mutedText} fontWeight="600" mb={1}>
-                    {stat.label}
-                  </Text>
-                  <Text fontSize="xl" fontWeight="800" color={stat.color}>
+                <Box key={stat.label} bg={surface.subtle} borderWidth="1px" borderColor={surface.border} borderRadius="xl" p={4}>
+                  <Flex align="center" gap={2} color={mutedText} mb={1.5}>
+                    <Icon as={stat.icon} boxSize={4} />
+                    <Text fontSize="xs" fontWeight="600">{stat.label}</Text>
+                  </Flex>
+                  <Text fontSize="2xl" fontWeight="800" color={teacherHeadingColor} lineHeight="1.3">
                     {stat.value}
                     {stat.suffix ? (
                       <Text as="span" fontSize="sm" color={mutedText} fontWeight="600">
@@ -1043,28 +868,62 @@ const Exam = () => {
               ))}
             </SimpleGrid>
           ) : null}
-          {examMeta?.courseTitle ? (
-            <Text fontSize="sm" color={mutedText} textAlign="center" mb={4}>
-              الكورس: {examMeta.courseTitle}
-            </Text>
-          ) : null}
+          <Flex direction={{ base: "column", sm: "row" }} gap={2} mb={5}>
+            <InputGroup maxW={{ base: "100%", sm: "420px" }}>
+              <InputLeftElement pointerEvents="none" h="100%" color={mutedText}>
+                <LuSearch />
+              </InputLeftElement>
+              <Input
+                {...fieldProps}
+                aria-label="بحث في درجات الطلاب"
+                placeholder="ابحث بالاسم أو الإيميل أو الهاتف أو رقم الطالب..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </InputGroup>
+            <Box w={{ base: "100%", sm: "220px" }} flexShrink={0}>
+              <Select
+                {...fieldProps}
+                aria-label="تصفية حسب المجموعة"
+                value={String(gradesGroupId ?? "")}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setGradesGroupId(value);
+                  setGradesCurrentPage(1);
+                  fetchGrades(value);
+                }}
+                isDisabled={gradesLoading}
+              >
+                <option value="">كل المجموعات</option>
+                {studyGroups.map((group) => (
+                  <option key={group.id} value={group.id}>
+                    {group.name}
+                  </option>
+                ))}
+              </Select>
+            </Box>
+          </Flex>
           {gradesLoading ? (
             <Center py={12}>
-              <Spinner size="xl" color="blue.500" thickness="4px" />
+              <Spinner size="lg" color={EXAM_ACCENT} thickness="3px" />
             </Center>
           ) : gradesError && gradesData.length === 0 ? (
-            <Alert status="error" borderRadius="lg">
+            <Alert status="error" borderRadius="lg" gap={3} flexWrap="wrap">
               <AlertIcon />
-              {gradesError}
+              <Text flex={1}>{gradesError}</Text>
+              <ExamButton h="34px" icon={LuRotateCw} onClick={() => fetchGrades()}>
+                إعادة المحاولة
+              </ExamButton>
             </Alert>
           ) : gradesData.length === 0 ? (
-            <Center py={12}>
-              <Text fontSize="md" color={mutedText} fontWeight="medium">
+            <VStack py={12} spacing={3} color={mutedText}>
+              <Icon as={LuUsers} boxSize={8} />
+              <Text fontSize="md" fontWeight="600">
                 لا توجد درجات بعد
               </Text>
-            </Center>
+            </VStack>
           ) : (
-            <VStack spacing={{ base: 3, md: 4 }} align="stretch">
+            <VStack spacing={3} align="stretch">
               {filteredGrades.length === 0 ? (
                 <Center py={8}>
                   <Text color={mutedText} fontSize="md">لا توجد نتائج مطابقة للبحث</Text>
@@ -1072,7 +931,7 @@ const Exam = () => {
               ) : (
                 <>
                   {filteredGrades.length > GRADES_PAGE_SIZE && (
-                    <Text fontSize="sm" color={mutedText} textAlign="center">
+                    <Text fontSize="sm" color={mutedText}>
                       عرض {gradesPageRangeStart}–{gradesPageRangeEnd} من {filteredGrades.length} طالب
                     </Text>
                   )}
@@ -1081,10 +940,7 @@ const Exam = () => {
                       key={submission.submission_id ?? submission.attemptId ?? `${gradesCurrentPage}-${idx}`}
                       submission={submission}
                       index={(gradesCurrentPage - 1) * GRADES_PAGE_SIZE + idx}
-                      onZoomImage={(src) => {
-                        setImageModalSrc(src);
-                        setImageModalOpen(true);
-                      }}
+                      onZoomImage={zoomImage}
                     />
                   ))}
                   <PaginationBar
@@ -1109,96 +965,152 @@ const Exam = () => {
             id="question-image-upload"
           />
           {questions.length === 0 ? (
-            <Center
-              py={16}
-              px={4}
-              data-tour-id="platform-exam-empty"
-              bg={teacherCardBg}
-              borderWidth="1px"
-              borderColor={teacherCardBorder}
-              borderRadius="2xl"
-              shadow="sm"
-            >
-              <VStack spacing={4}>
-                <Flex
-                  w={16}
-                  h={16}
-                  borderRadius="2xl"
-                  align="center"
-                  justify="center"
-                  color="white"
-                  style={{ background: `linear-gradient(135deg, ${BLUE}, #2B6CB0)` }}
-                >
-                  <FaBookOpen size={28} />
+            <Center py={{ base: 12, md: 16 }} px={5} data-tour-id="platform-exam-empty" {...panelProps}>
+              <VStack spacing={4} textAlign="center">
+                <Flex w={14} h={14} borderRadius="2xl" align="center" justify="center" bg={surface.accentSoft} color={surface.accent}>
+                  <Icon as={LuFileQuestion} boxSize={7} />
                 </Flex>
-                <Text fontSize="lg" fontWeight="700" color={teacherHeadingColor}>
-                  لا توجد أسئلة بعد
-                </Text>
-                <Text fontSize="sm" color={mutedText} textAlign="center" maxW="sm">
-                  أضف أسئلة من صفحة تفاصيل الكورس (تبويب الامتحانات) أو استخرجها بالذكاء الاصطناعي
-                </Text>
-                <Button
-                  colorScheme="blue"
-                  borderRadius="xl"
-                  leftIcon={<AiOutlineRobot />}
-                  onClick={() => setAiExtractionModalOpen(true)}
-                >
-                  استخراج بالذكاء الاصطناعي
-                </Button>
+                <Box>
+                  <Text fontSize="lg" fontWeight="800" color={teacherHeadingColor}>
+                    لا توجد أسئلة بعد
+                  </Text>
+                  <Text mt={1} fontSize="sm" color={mutedText} maxW="sm" lineHeight="1.8">
+                    أضف أسئلة من صفحة تفاصيل الكورس (تبويب الامتحانات) أو استخرجها بالذكاء الاصطناعي
+                  </Text>
+                </Box>
+                <Flex gap={2} wrap="wrap" justify="center">
+                  <ExamButton tone="primary" icon={LuSparkles} onClick={() => setAiExtractionModalOpen(true)}>
+                    استخراج بالذكاء الاصطناعي
+                  </ExamButton>
+                  <ExamButton icon={LuFilePlus2} onClick={() => setEssayModalOpen(true)}>
+                    سؤال مقالي
+                  </ExamButton>
+                </Flex>
               </VStack>
             </Center>
           ) : (
-            <SimpleGrid columns={{ base: 1, xl: 2 }} spacing={4} w="full">
-              {questions.map((q, idx) => (
-                <PlatformExamTeacherCard
-                  key={q.id}
-                  question={q}
-                  index={idx}
-                  pendingCorrect={pendingCorrect}
-                  onSetCorrect={handleSetCorrect}
-                  isTourTarget={idx === 0}
-                  onZoomImage={(src) => { setImageModalSrc(src); setImageModalOpen(true); }}
-                  actions={
-                    <HStack spacing={0}>
-                      {String(q.type || "").toUpperCase() !== "ESSAY" && (
-                        <Tooltip label="إضافة أو تحديث صورة السؤال" placement="top" hasArrow>
-                          <IconButton
-                            data-tour-id={idx === 0 ? "exam-question-add-image" : undefined}
-                            icon={<FaImage />}
-                            colorScheme="blue"
-                            variant="ghost"
-                            size="xs"
-                            aria-label="صورة السؤال"
-                            onClick={() => triggerQuestionImageInput(q)}
-                            isLoading={imageUploadLoading && imageUploadQuestionId === q.id}
-                          />
-                        </Tooltip>
-                      )}
-                      {String(q.type || "").toUpperCase() !== "ESSAY" && (
-                        <IconButton
-                          data-tour-id={idx === 0 ? "exam-question-edit" : undefined}
-                          icon={<AiFillEdit />}
-                          colorScheme="yellow"
-                          variant="ghost"
-                          size="xs"
-                          aria-label="تعديل"
-                          onClick={() => openEditModal(q)}
-                        />
-                      )}
-                      <IconButton
-                        data-tour-id={idx === 0 ? "exam-question-delete" : undefined}
-                        icon={<AiFillDelete />}
-                        colorScheme="red"
-                        variant="ghost"
-                        size="xs"
-                        aria-label="حذف"
-                        onClick={() => setDeleteModal({ open: true, qid: q.id })}
+            <>
+              <Flex
+                direction={{ base: "column", xl: "row" }}
+                align={{ base: "stretch", xl: "center" }}
+                justify="space-between"
+                gap={3}
+                mb={4}
+              >
+                <Box>
+                  <Text fontSize="md" fontWeight="800" color={teacherHeadingColor}>
+                    {visibleQuestions.length === questions.length
+                      ? `أسئلة الامتحان (${questions.length})`
+                      : `عرض ${visibleQuestions.length} من ${questions.length} سؤال`}
+                  </Text>
+                  <Text fontSize="xs" color={mutedText} mt={0.5}>
+                    اضغط على أي اختيار لتحديده كإجابة صحيحة، ويمكنك اختيار إجابتين كحد أقصى.
+                  </Text>
+                </Box>
+                <Flex gap={2} align="center" wrap={{ base: "wrap", sm: "nowrap" }}>
+                  <InputGroup w={{ base: "full", xl: "280px" }}>
+                    <InputLeftElement pointerEvents="none" h="100%" color={mutedText}>
+                      <LuSearch />
+                    </InputLeftElement>
+                    <Input
+                      {...fieldProps}
+                      aria-label="بحث في الأسئلة"
+                      placeholder="ابحث برقم السؤال أو نصه..."
+                      value={questionSearch}
+                      onChange={(e) => setQuestionSearch(e.target.value)}
+                    />
+                  </InputGroup>
+                  {availableKinds.length > 1 || questionFilter !== "all" ? (
+                    <Box w={{ base: "full", sm: "170px" }} flexShrink={0}>
+                      <Select
+                        {...fieldProps}
+                        aria-label="تصفية حسب نوع السؤال"
+                        value={questionFilter}
+                        onChange={(e) => setQuestionFilter(e.target.value)}
+                      >
+                        <option value="all">كل الأنواع</option>
+                        {QUESTION_KINDS.filter((k) => kindCounts[k.value] || k.value === questionFilter).map((k) => (
+                          <option key={k.value} value={k.value}>
+                            {k.label} ({kindCounts[k.value] || 0})
+                          </option>
+                        ))}
+                      </Select>
+                    </Box>
+                  ) : null}
+                  <Flex display={{ base: "none", xl: "flex" }} p="2px" gap="2px" bg={surface.card} borderWidth="1px" borderColor={surface.border} borderRadius="lg">
+                    {[
+                      { value: "grid", icon: LuLayoutGrid, label: "عرض في عمودين" },
+                      { value: "list", icon: LuList, label: "عرض في عمود واحد" },
+                    ].map((opt) => (
+                      <ExamIconAction
+                        key={opt.value}
+                        label={opt.label}
+                        icon={opt.icon}
+                        aria-pressed={questionsLayout === opt.value}
+                        onClick={() => setQuestionsLayout(opt.value)}
+                        {...(questionsLayout === opt.value ? { bg: surface.accentSoft, color: surface.accent } : {})}
                       />
-                    </HStack>
-                  }
-                />
-              ))}
-            </SimpleGrid>
+                    ))}
+                  </Flex>
+                </Flex>
+              </Flex>
+
+              {visibleQuestions.length === 0 ? (
+                <VStack {...panelProps} py={12} spacing={3}>
+                  <Icon as={LuSearch} boxSize={7} color={mutedText} />
+                  <Text color={mutedText} fontWeight="600">لا توجد أسئلة مطابقة</Text>
+                  <ExamButton onClick={resetQuestionFilters}>مسح البحث والتصفية</ExamButton>
+                </VStack>
+              ) : (
+                <SimpleGrid
+                  columns={{ base: 1, xl: questionsLayout === "grid" ? 2 : 1 }}
+                  spacing={{ base: 3, md: 5 }}
+                  w="full"
+                  maxW={questionsLayout === "list" ? "860px" : undefined}
+                  mx="auto"
+                >
+                  {visibleQuestions.map(({ q, idx }) => (
+                    <TeacherExamQuestionCard
+                      key={q.id}
+                      question={q}
+                      index={idx}
+                      pending={Boolean(pendingCorrect[q.id])}
+                      onSetCorrect={handleSetCorrect}
+                      isTourTarget={idx === 0}
+                      onZoomImage={zoomImage}
+                      actions={
+                        <>
+                          {getQuestionKind(q) !== "essay" && (
+                            <>
+                              <ExamIconAction
+                                data-tour-id={idx === 0 ? "exam-question-add-image" : undefined}
+                                label={q.image ? "تغيير صورة السؤال" : "إضافة صورة للسؤال"}
+                                icon={LuImagePlus}
+                                onClick={() => triggerQuestionImageInput(q)}
+                                isLoading={imageUploadLoading && imageUploadQuestionId === q.id}
+                              />
+                              <ExamIconAction
+                                data-tour-id={idx === 0 ? "exam-question-edit" : undefined}
+                                label="تعديل السؤال"
+                                icon={LuPencil}
+                                onClick={() => openEditModal(q)}
+                              />
+                            </>
+                          )}
+                          <ExamIconAction
+                            data-tour-id={idx === 0 ? "exam-question-delete" : undefined}
+                            label="حذف السؤال"
+                            icon={LuTrash2}
+                            danger
+                            onClick={() => setDeleteModal({ open: true, qid: q.id })}
+                          />
+                        </>
+                      }
+                    />
+                  ))}
+                </SimpleGrid>
+              )}
+            </>
           )}
         </>
       )}
@@ -1212,7 +1124,7 @@ const Exam = () => {
           <ModalBody py={6}>
             <VStack spacing={5} align="stretch">
               <Box>
-                <Text mb={2} fontWeight="600" fontSize="sm" color="gray.600">نص السؤال</Text>
+                <Text mb={2} fontWeight="600" fontSize="sm" color={surface.text}>نص السؤال</Text>
                 <Textarea
                   value={editForm.text}
                   onChange={(e) => setEditForm((prev) => ({ ...prev, text: e.target.value }))}
@@ -1231,7 +1143,7 @@ const Exam = () => {
               </Box>
               <Box>
                 <Flex justify="space-between" align="center" mb={2} gap={3}>
-                  <Text fontWeight="600" fontSize="sm" color="gray.600">الاختيارات</Text>
+                  <Text fontWeight="600" fontSize="sm" color={surface.text}>الاختيارات</Text>
                   <Badge
                     colorScheme={(editForm.correctLetters || []).length >= 1 ? "green" : "orange"}
                     borderRadius="full"
@@ -1304,9 +1216,9 @@ const Exam = () => {
             </VStack>
           </ModalBody>
           <ModalFooter borderTopWidth="1px" pt={4} gap={2}>
-            <Button colorScheme="blue" onClick={handleEditSave} borderRadius="lg">
+            <ExamButton tone="primary" onClick={handleEditSave}>
               حفظ التعديل
-            </Button>
+            </ExamButton>
             <Button variant="ghost" onClick={() => setEditModal({ open: false, question: null })}>
               إلغاء
             </Button>
@@ -1320,7 +1232,7 @@ const Exam = () => {
           <ModalHeader color="red.600" borderBottomWidth="1px" pb={4}>تأكيد الحذف</ModalHeader>
           <ModalCloseButton />
           <ModalBody py={6}>
-            <Text color="gray.600">
+            <Text color={surface.text}>
               هل أنت متأكد أنك تريد حذف هذا السؤال؟ لا يمكن التراجع عن هذه العملية.
             </Text>
           </ModalBody>

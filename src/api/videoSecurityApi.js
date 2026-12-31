@@ -114,21 +114,27 @@ export function buildPlaybackFromMediaUrl(url) {
 }
 
 /**
- * يحاول endpoint الأمان أولاً ثم يرجع للـ API الحالي.
+ * endpoint الأمان غير موجود حالياً في الباك إند، وتجربته تضيف طلب 404 قبل كل فيديو.
+ * فعّله بـ VITE_SECURE_PLAYBACK=true عند توفره.
  */
+const SECURE_PLAYBACK_ENABLED = import.meta.env.VITE_SECURE_PLAYBACK === "true";
+
+/** يجلب بيانات التشغيل، مع تجربة endpoint الأمان أولاً إن كان مفعّلاً. */
 export async function fetchSecurePlayback(videoId, token) {
   const headers = authHeaders(token);
 
-  try {
-    const { data } = await baseUrl.get(
-      `/api/course/video/${videoId}/secure-playback`,
-      { headers },
-    );
-    const normalized = normalizePlaybackPayload(data);
-    if (normalized) return normalized;
-  } catch (err) {
-    if (err?.response?.status && err.response.status !== 404) {
-      throw err;
+  if (SECURE_PLAYBACK_ENABLED) {
+    try {
+      const { data } = await baseUrl.get(
+        `/api/course/video/${videoId}/secure-playback`,
+        { headers },
+      );
+      const normalized = normalizePlaybackPayload(data);
+      if (normalized) return normalized;
+    } catch (err) {
+      if (err?.response?.status && err.response.status !== 404) {
+        throw err;
+      }
     }
   }
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Button, HStack, Icon, Tooltip, useToast } from "@chakra-ui/react";
+import { Flex, Tooltip, useToast } from "@chakra-ui/react";
 import { FaFileExcel, FaFilePdf } from "react-icons/fa";
+import { ExamButton } from "./TeacherExamHeader";
 import {
   downloadExamReportGroupExcel,
   downloadExamReportGroupPdf,
@@ -13,8 +14,6 @@ export default function ExamReportGroupExportButtons({
   courseTitle = "",
   groupName = "",
   isDisabled = false,
-  size = "sm",
-  colorMode = "light",
 }) {
   const toast = useToast();
   const [exporting, setExporting] = useState(null);
@@ -23,7 +22,6 @@ export default function ExamReportGroupExportButtons({
   const exportFileName = examTitle
     ? `تقرير-طلاب-${exportGroupLabel}-${examTitle}`
     : `تقرير-طلاب-${exportGroupLabel}`;
-  const onDark = colorMode === "dark";
 
   const handleExport = async (kind) => {
     if (!canExport) {
@@ -66,38 +64,28 @@ export default function ExamReportGroupExportButtons({
     }
   };
 
+  const buttons = [
+    { kind: "excel", label: "Excel", icon: FaFileExcel, color: "#16A34A", tip: "اسم الطالب ودرجته، والطلاب الذين لم يحلوا، مع اسم المجموعة" },
+    { kind: "pdf", label: "PDF", icon: FaFilePdf, color: "#E5484D", tip: "كشف PDF للطباعة يشمل من حل ومن لم يحل" },
+  ];
+
   return (
-    <HStack spacing={2} flexWrap="wrap">
-      <Tooltip label="اسم الطالب ودرجته، والطلاب الذين لم يحلوا، مع اسم المجموعة" hasArrow>
-        <Button
-          size={size}
-          colorScheme="green"
-          variant={onDark ? "solid" : "outline"}
-          bg={onDark ? "white" : undefined}
-          color={onDark ? "green.700" : undefined}
-          leftIcon={<Icon as={FaFileExcel} />}
-          onClick={() => handleExport("excel")}
-          isLoading={exporting === "excel"}
-          isDisabled={!canExport || isDisabled || Boolean(exporting)}
-        >
-          Excel
-        </Button>
-      </Tooltip>
-      <Tooltip label="كشف PDF للطباعة يشمل من حل ومن لم يحل" hasArrow>
-        <Button
-          size={size}
-          colorScheme="red"
-          variant={onDark ? "solid" : "outline"}
-          bg={onDark ? "white" : undefined}
-          color={onDark ? "red.600" : undefined}
-          leftIcon={<Icon as={FaFilePdf} />}
-          onClick={() => handleExport("pdf")}
-          isLoading={exporting === "pdf"}
-          isDisabled={!canExport || isDisabled || Boolean(exporting)}
-        >
-          PDF
-        </Button>
-      </Tooltip>
-    </HStack>
+    <Flex gap={2} flex={{ base: "1 1 100%", sm: "none" }}>
+      {buttons.map((b) => (
+        <Tooltip key={b.kind} label={b.tip} hasArrow fontSize="xs" openDelay={300}>
+          <ExamButton
+            icon={b.icon}
+            aria-label={`تصدير تقرير الطلاب ${b.label}`}
+            onClick={() => handleExport(b.kind)}
+            isLoading={exporting === b.kind}
+            isDisabled={!canExport || isDisabled || Boolean(exporting)}
+            flex={{ base: 1, sm: "none" }}
+            sx={{ "& svg": { color: b.color } }}
+          >
+            {b.label}
+          </ExamButton>
+        </Tooltip>
+      ))}
+    </Flex>
   );
 }

@@ -1,229 +1,376 @@
 import {
+  Alert,
+  AlertIcon,
   Box,
   Button,
   FormControl,
   FormLabel,
-  Input,
-  Spinner,
-  VStack,
-  Text,
   Icon,
+  IconButton,
+  Input,
+  InputGroup,
+  InputLeftElement,
+  InputRightElement,
+  Spinner,
+  Text,
+  VStack,
   useColorModeValue,
-  Checkbox,
 } from "@chakra-ui/react";
-import { Link, useNavigate } from "react-router-dom";
-import ScrollToTop from "../../components/scollToTop/ScrollToTop";
-import { useState } from "react";
-import { toast, ToastContainer } from "react-toastify";
-import { FiLock } from "react-icons/fi";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { FiEye, FiEyeOff, FiHash, FiLock, FiUser } from "react-icons/fi";
 import { PiChalkboardTeacherBold } from "react-icons/pi";
 import baseUrl from "../../api/baseUrl";
+import {
+  ensureTenantAuthContext,
+  normalizeTenantSlug,
+  resolveLoginTenantSubdomain,
+} from "../../utils/tenantHost";
 import { saveAuthSession } from "../../utils/authStorage";
-import { getPostLoginPath } from "../../utils/authRoles";
-import "react-toastify/dist/ReactToastify.css";
+import { getPostLoginPath, normalizeAuthUser } from "../../utils/authRoles";
+import { appendDeviceIp, getAuthDeviceErrorMessage } from "../../utils/deviceRestriction";
+import { isNetworkError } from "../../utils/network";
+import ScrollToTop from "../../components/scollToTop/ScrollToTop";
 
-const TeacherLoginPage = () => {
+const ACCENT = "#c2410c";
+const INVALID_CREDENTIALS = "رقم الهاتف أو البريد الإلكتروني أو كلمة المرور غير صحيحة.";
+
+function normalizeDigits(value) {
+  return String(value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+}
+
+function getTeacherLoginError(error) {
+  if (isNetworkError(error)) {
+    return "تعذر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.";
+  }
+  const data = error.response?.data || {};
+  const status = error.response?.status;
+  if (data.message === "Invalid credentials" || data.message === "Validation failed") {
+    return INVALID_CREDENTIALS;
+  }
+  if (data.code === "TEACHER_ACCOUNT_INACTIVE") {
+    return "حساب المدرس غير مفعّل. تواصل مع الدعم الفني.";
+  }
+  if (data.code === "TENANT_LOGIN_MISMATCH") {
+    return "هذه الصفحة مخصصة لدخول المدرس فقط.";
+  }
+  if (data.code === "MULTIPLE_STAFF_ACCOUNTS") {
+    return "يوجد أكثر من حساب بهذه البيانات. أدخل اسم منصتك وحاول مرة أخرى.";
+  }
+  if (status === 429) {
+    return "محاولات دخول كثيرة. انتظر قليلاً ثم حاول مرة أخرى.";
+  }
+  const message = getAuthDeviceErrorMessage(error, "تعذر تسجيل الدخول. حاول مرة أخرى.");
+  return typeof message === "string" ? message : "تعذر تسجيل الدخول. حاول مرة أخرى.";
+}
+
+/**
+ * صفحة دخول المدرس بالهاتف/البريد وكلمة المرور.
+ * المسار /teacher-login لا يُحوَّل إلى /code-login في وضع السنتر.
+ */
+export default function TeacherLoginPage() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
+  const location = useLocation();
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [manualSubdomain, setManualSubdomain] = useState(
+    () => normalizeTenantSlug(location.state?.manualSubdomain) || "",
+  );
+  const [askForSubdomain, setAskForSubdomain] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
-  const pageBg = useColorModeValue("linear(to-br, blue.50, white)", "linear(to-br, gray.900, gray.800)");
-  const cardBg = useColorModeValue("white", "gray.800");
-  const cardBorder = useColorModeValue("gray.200", "gray.700");
-  const headingColor = useColorModeValue("gray.800", "white");
+  const resolvedSubdomain = resolveLoginTenantSubdomain();
+  const fromCodeLogin = Boolean(location.state?.fromCodeLogin);
+
+  useEffect(() => {
+    ensureTenantAuthContext();
+  }, []);
+
+  const pageBg = "#0B1220";
+  const cardBg = useColorModeValue("white", "gray.900");
+  const headingColor = useColorModeValue("gray.900", "white");
   const subtextColor = useColorModeValue("gray.600", "gray.400");
   const labelColor = useColorModeValue("gray.700", "gray.300");
-  const inputBorder = useColorModeValue("gray.200", "gray.600");
-  const inputBg = useColorModeValue("white", "gray.700");
-  const bottomTextColor = useColorModeValue("gray.500", "gray.500");
-  const cardShadow = useColorModeValue(
-    "0 0 0 1px rgba(0,0,0,0.04), 0 12px 24px -8px rgba(0,0,0,0.12), 0 24px 48px -16px rgba(0,0,0,0.08)",
-    "0 0 0 1px rgba(255,255,255,0.08), 0 0 40px rgba(255,255,255,0.2), 0 24px 48px -16px rgba(0,0,0,0.45)",
-  );
+  const inputBorder = useColorModeValue("gray.300", "gray.600");
+  const inputBg = useColorModeValue("white", "gray.800");
+  const linkColor = useColorModeValue(ACCENT, "#F6AD55");
+  const outlineBorder = useColorModeValue("orange.200", "orange.700");
+  const outlineHoverBg = useColorModeValue("orange.50", "whiteAlpha.100");
+  const dividerColor = useColorModeValue("gray.200", "gray.700");
+
+  const inputProps = {
+    h: "52px",
+    borderRadius: "xl",
+    borderColor: inputBorder,
+    bg: inputBg,
+    fontSize: "md",
+    _hover: { borderColor: "orange.300" },
+    _focusVisible: {
+      borderColor: ACCENT,
+      boxShadow: "0 0 0 3px rgba(194,65,12,0.15)",
+    },
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (loading) return;
+    setErrorMessage("");
 
-    if (!email.trim() || !password) {
-      toast.warn("يجب إدخال البريد الإلكتروني وكلمة المرور");
+    const value = identifier.trim();
+    if (!value || !password) {
+      setErrorMessage("أدخل رقم الهاتف أو البريد الإلكتروني وكلمة المرور.");
       return;
     }
 
-    if (!email.includes("@")) {
-      toast.warn("يرجى إدخال بريد إلكتروني صحيح");
+    let credentials;
+    if (value.includes("@")) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+        setErrorMessage("أدخل بريداً إلكترونياً صحيحاً.");
+        return;
+      }
+      credentials = { email: value };
+    } else {
+      const phone = normalizeDigits(value).replace(/[\s()-]/g, "");
+      if (!/^\+?[0-9]{8,15}$/.test(phone)) {
+        setErrorMessage("أدخل رقم هاتف صحيحاً أو بريداً إلكترونياً.");
+        return;
+      }
+      credentials = { phone: phone.replace(/^\+/, "") };
+    }
+
+    const subdomain = resolveLoginTenantSubdomain() || normalizeTenantSlug(manualSubdomain);
+    if (askForSubdomain && !subdomain) {
+      setErrorMessage("أدخل اسم منصتك.");
       return;
     }
 
     try {
       setLoading(true);
+      const response = await baseUrl.post(
+        "/api/login",
+        appendDeviceIp({
+          ...credentials,
+          password,
+          ...(subdomain && subdomain.length >= 2 ? { subdomain } : {}),
+        }),
+      );
 
-      const requestData = {
-        email: email.trim(),
-        password,
-      };
-
-      const response = await baseUrl.post("/api/login", requestData);
-      saveAuthSession(response.data);
-
-      toast.success("تم تسجيل الدخول بنجاح");
-
-      const params = new URLSearchParams(window.location.search);
-      const redirectTarget = params.get("redirect");
-      const user = response.data?.user ?? response.data?.data?.user;
-      const destination = getPostLoginPath(user, redirectTarget);
-
-      // تنقّل SPA مرة واحدة — بدون reload
-      setTimeout(() => {
-        navigate(destination, { replace: true });
-      }, 800);
-    } catch (error) {
-      console.error("Teacher login error:", error);
-      if (error.response) {
-        toast.error(error.response.data.msg || error.response.data.message || "بيانات الدخول غير صحيحة");
-      } else {
-        toast.error("حدث خطأ في الاتصال بالخادم");
+      const payload = response.data?.token ? response.data : response.data?.data;
+      const user = normalizeAuthUser(payload?.user, { token: payload?.token });
+      if (!payload?.token || !user) {
+        setErrorMessage("تعذر تسجيل الدخول. حاول مرة أخرى.");
+        return;
       }
+      if (user.role === "student") {
+        setErrorMessage("هذه الصفحة مخصصة لدخول المدرس فقط. استخدم صفحة دخول الطلاب.");
+        return;
+      }
+
+      const savedUser = saveAuthSession(response.data);
+      const redirectTarget = new URLSearchParams(location.search).get("redirect");
+      navigate(getPostLoginPath(savedUser || user, redirectTarget), { replace: true });
+    } catch (error) {
+      if (error.response?.data?.code === "MULTIPLE_STAFF_ACCOUNTS" && !resolvedSubdomain) {
+        setAskForSubdomain(true);
+      }
+      setErrorMessage(getTeacherLoginError(error));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Box
-      minH="100vh"
-      bgGradient={pageBg}
-      display="flex"
-      alignItems="center"
-      justifyContent="center"
-      p={4}
-      dir="rtl"
-      style={{ fontFamily: "'Changa', sans-serif" }}
-    >
-      <Box position="relative" zIndex="1" w="full" maxW="440px">
+    <Box minH="100vh" bg={pageBg} dir="rtl" position="relative" overflow="hidden">
+      <ScrollToTop />
+
+      <Box
+        position="absolute"
+        inset={0}
+        bgGradient="radial(circle at 20% 20%, rgba(194,65,12,0.35), transparent 45%), radial(circle at 80% 0%, rgba(0,86,179,0.25), transparent 40%)"
+        pointerEvents="none"
+      />
+
+      <Box
+        position="relative"
+        zIndex={1}
+        minH="100vh"
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        px={4}
+        py={10}
+      >
         <Box
+          w="full"
+          maxW="420px"
           bg={cardBg}
-          borderRadius="2xl"
-          p={8}
-          boxShadow={cardShadow}
-          borderWidth="1px"
-          borderColor={cardBorder}
+          borderRadius="3xl"
+          p={{ base: 6, md: 8 }}
+          boxShadow="0 30px 80px -24px rgba(0,0,0,0.45)"
         >
-          <VStack spacing={8} align="stretch">
+          <VStack align="stretch" spacing={6}>
             <Box textAlign="center">
               <Box
-                w="16"
-                h="16"
-                bg="blue.500"
-                borderRadius="xl"
+                mx="auto"
+                mb={4}
+                w={14}
+                h={14}
+                borderRadius="2xl"
+                bg="orange.500"
+                color="white"
                 display="flex"
                 alignItems="center"
                 justifyContent="center"
-                mx="auto"
-                mb={4}
-                boxShadow="0 10px 25px rgba(66, 153, 225, 0.35)"
               >
-                <Icon as={PiChalkboardTeacherBold} w="8" h="8" color="white" />
+                <Icon as={PiChalkboardTeacherBold} boxSize={7} />
               </Box>
-              <Text fontSize="2xl" fontWeight="bold" color={headingColor} mb={2}>
+              <Text as="h1" lineHeight="1.5" fontSize="2xl" fontWeight="900" color={headingColor}>
                 تسجيل دخول المدرس
               </Text>
-              <Text color={subtextColor} fontSize="md">
-                أدخل بريدك الإلكتروني وكلمة المرور للوصول إلى لوحة التحكم
+              <Text mt={2} fontSize="sm" color={subtextColor} lineHeight="tall">
+                أدخل بيانات حسابك للوصول إلى لوحة تحكم المدرس.
               </Text>
             </Box>
 
-            <Box as="form" onSubmit={handleLogin}>
-              <VStack spacing={5}>
-                <FormControl isRequired>
-                  <FormLabel fontWeight="semibold" color={labelColor} mb={2}>
-                    البريد الإلكتروني
+            <Box as="form" onSubmit={handleLogin} noValidate>
+              <VStack spacing={4} align="stretch">
+                {askForSubdomain ? (
+                  <FormControl>
+                    <FormLabel fontSize="sm" fontWeight="700" color={labelColor}>
+                      اسم منصة المدرس
+                    </FormLabel>
+                    <Input
+                      {...inputProps}
+                      size="lg"
+                      placeholder="مثال: omar"
+                      value={manualSubdomain}
+                      onChange={(e) => setManualSubdomain(e.target.value.trim().toLowerCase())}
+                      autoCapitalize="none"
+                    />
+                  </FormControl>
+                ) : null}
+
+                <FormControl>
+                  <FormLabel fontSize="sm" fontWeight="700" color={labelColor}>
+                    رقم الهاتف أو البريد الإلكتروني
                   </FormLabel>
-                  <Input
-                    type="email"
-                    placeholder="example@email.com"
-                    size="lg"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    borderRadius="xl"
-                    borderColor={inputBorder}
-                    bg={inputBg}
-                    _hover={{ borderColor: "blue.300" }}
-                    _focus={{ borderColor: "blue.500", boxShadow: "0 0 0 2px rgba(66, 153, 225, 0.25)" }}
-                  />
+                  <InputGroup size="lg">
+                    <InputLeftElement h="full" pointerEvents="none">
+                      <Icon as={FiUser} color="gray.400" />
+                    </InputLeftElement>
+                    <Input
+                      {...inputProps}
+                      name="username"
+                      placeholder="01xxxxxxxxx أو name@email.com"
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      paddingInlineStart={12}
+                    />
+                  </InputGroup>
                 </FormControl>
 
-                <FormControl isRequired>
-                  <FormLabel fontWeight="semibold" color={labelColor} mb={2}>
+                <FormControl>
+                  <FormLabel fontSize="sm" fontWeight="700" color={labelColor}>
                     كلمة المرور
                   </FormLabel>
-                  <Input
-                    type="password"
-                    placeholder="أدخل كلمة المرور"
-                    size="lg"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    borderRadius="xl"
-                    borderColor={inputBorder}
-                    bg={inputBg}
-                    _hover={{ borderColor: "blue.300" }}
-                    _focus={{ borderColor: "blue.500", boxShadow: "0 0 0 2px rgba(66, 153, 225, 0.25)" }}
-                  />
+                  <InputGroup size="lg">
+                    <InputLeftElement h="full" pointerEvents="none">
+                      <Icon as={FiLock} color="gray.400" />
+                    </InputLeftElement>
+                    <Input
+                      {...inputProps}
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="أدخل كلمة المرور"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="current-password"
+                      paddingInlineStart={12}
+                      paddingInlineEnd={12}
+                    />
+                    <InputRightElement h="full">
+                      <IconButton
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        color="gray.500"
+                        aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                        icon={<Icon as={showPassword ? FiEyeOff : FiEye} boxSize={4} />}
+                        onClick={() => setShowPassword((prev) => !prev)}
+                      />
+                    </InputRightElement>
+                  </InputGroup>
                 </FormControl>
+
+                {errorMessage ? (
+                  <Alert status="error" borderRadius="xl" fontSize="sm">
+                    <AlertIcon />
+                    {errorMessage}
+                  </Alert>
+                ) : null}
 
                 <Button
                   type="submit"
                   size="lg"
-                  w="full"
-                  bg="orange.500"
-                  color="white"
-                  _hover={{ bg: "orange.400" }}
-                  _active={{ bg: "orange.600" }}
+                  h="52px"
                   borderRadius="xl"
-                  fontSize="lg"
-                  fontWeight="bold"
-                  rightIcon={loading ? <Spinner size="sm" color="white" /> : undefined}
-                  isDisabled={loading}
+                  bg={ACCENT}
+                  color="white"
+                  _hover={{ bg: "#9a3412" }}
+                  _active={{ bg: "#7c2d12" }}
+                  isLoading={loading}
+                  spinner={<Spinner size="sm" />}
                 >
-                  {loading ? "جاري تسجيل الدخول..." : "تسجيل الدخول"}
+                  تسجيل الدخول
                 </Button>
               </VStack>
             </Box>
 
-            <Checkbox
-              isChecked
-              onChange={() => navigate("/login")}
-              colorScheme="blue"
-              size="lg"
-              alignSelf="flex-start"
-              color={labelColor}
-            >
-              تسجيل دخول كطالب
-            </Checkbox>
-
-            <Box textAlign="center">
-              <Link
-                to="/verify_code"
-                style={{ color: "#3182ce", fontSize: "14px" }}
-              >
-                هل نسيت كلمة المرور؟
+            <Text fontSize="xs" color={subtextColor} textAlign="center">
+              نسيت كلمة المرور؟{" "}
+              <Link to="/support" style={{ fontWeight: 700, color: linkColor }}>
+                تواصل مع الدعم الفني
               </Link>
+            </Text>
+
+            <Box pt={5} borderTopWidth="1px" borderColor={dividerColor}>
+              <Button
+                as={Link}
+                to={{
+                  pathname: fromCodeLogin ? "/code-login" : "/login",
+                  search: location.search,
+                }}
+                state={{ manualSubdomain: normalizeTenantSlug(manualSubdomain) }}
+                variant="outline"
+                w="full"
+                h="48px"
+                borderRadius="xl"
+                borderColor={outlineBorder}
+                color={linkColor}
+                fontSize="sm"
+                fontWeight="700"
+                leftIcon={<Icon as={fromCodeLogin ? FiHash : FiUser} boxSize={4} />}
+                _hover={{ bg: outlineHoverBg, borderColor: linkColor }}
+              >
+                {fromCodeLogin ? "الدخول بكود الطالب" : "تسجيل الدخول كطالب"}
+              </Button>
             </Box>
+
+            <Text fontSize="xs" textAlign="center">
+              <Link to="/" style={{ fontWeight: 700, color: linkColor }}>
+                العودة للمنصة
+              </Link>
+            </Text>
           </VStack>
         </Box>
-
-        <Box mt={6} textAlign="center">
-          <Text fontSize="sm" color={bottomTextColor}>
-            <Icon as={FiLock} display="inline" mr={1} />
-            اتصال آمن عبر المنصة الرئيسية
-          </Text>
-        </Box>
       </Box>
-
-      <ScrollToTop />
-      <ToastContainer position="top-center" />
     </Box>
   );
-};
-
-export default TeacherLoginPage;
+}

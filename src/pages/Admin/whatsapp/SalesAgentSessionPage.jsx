@@ -331,6 +331,9 @@ export default function SalesAgentSessionPage() {
           >
             كل الجلسات
           </Button>
+          <Button as={RouterLink} to={`/admin/whatsapp/sales-agent/campaigns?session=${session.id}`} size="sm" variant="outline" colorScheme="teal">
+            الحملات التسويقية
+          </Button>
           <Button leftIcon={<MdRefresh />} size="sm" variant="outline" onClick={() => void load()} isLoading={acting}>
             تحديث
           </Button>

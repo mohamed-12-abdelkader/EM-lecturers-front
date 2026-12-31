@@ -19,10 +19,11 @@ import {
   ModalFooter,
   useDisclosure,
 } from "@chakra-ui/react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
 import { FiHash, FiCheckCircle } from "react-icons/fi";
+import { PiChalkboardTeacherBold } from "react-icons/pi";
 import baseUrl from "../../api/baseUrl";
 import {
   ensureTenantAuthContext,
@@ -50,8 +51,11 @@ import "react-toastify/dist/ReactToastify.css";
  */
 export default function StudentCodeLoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [studentCode, setStudentCode] = useState("");
-  const [manualSubdomain, setManualSubdomain] = useState("");
+  const [manualSubdomain, setManualSubdomain] = useState(
+    () => normalizeTenantSlug(location.state?.manualSubdomain) || "",
+  );
   const [loading, setLoading] = useState(false);
   const [singleDeviceMode, setSingleDeviceMode] = useState(false);
   const [registrationMessage, setRegistrationMessage] = useState("");
@@ -134,6 +138,10 @@ export default function StudentCodeLoginPage() {
   const inputBorder = useColorModeValue("slate.200", "gray.600");
   const inputBg = useColorModeValue("white", "gray.800");
   const accent = "#c2410c";
+  const teacherBtnColor = useColorModeValue(accent, "orange.300");
+  const teacherBtnBorder = useColorModeValue("orange.200", "orange.700");
+  const teacherBtnHoverBg = useColorModeValue("orange.50", "whiteAlpha.100");
+  const dividerColor = useColorModeValue("gray.200", "gray.700");
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -357,6 +365,30 @@ export default function StudentCodeLoginPage() {
             <Text fontSize="xs" color={subtextColor} textAlign="center">
               ليس لديك كود؟ تواصل مع مدرسك للحصول على كود الدخول.
             </Text>
+
+            <Box pt={5} borderTopWidth="1px" borderColor={dividerColor}>
+              <Button
+                as={Link}
+                to={{ pathname: "/teacher-login", search: location.search }}
+                state={{
+                  fromCodeLogin: true,
+                  manualSubdomain: normalizeTenantSlug(manualSubdomain),
+                }}
+                variant="outline"
+                w="full"
+                h="48px"
+                borderRadius="xl"
+                borderColor={teacherBtnBorder}
+                color={teacherBtnColor}
+                fontSize="sm"
+                fontWeight="700"
+                leftIcon={<Icon as={PiChalkboardTeacherBold} boxSize={5} />}
+                _hover={{ bg: teacherBtnHoverBg, borderColor: teacherBtnColor }}
+              >
+                تسجيل الدخول كمدرس
+              </Button>
+            </Box>
+
             <Text fontSize="xs" color={subtextColor} textAlign="center">
               <Link to="/" style={{ fontWeight: 700, color: accent }}>
                 العودة للمنصة
